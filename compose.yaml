@@ -2,7 +2,7 @@
 # Copy .env.example to .env first and set real secrets.
 services:
   db:
-    image: docker.io/library/postgres:17-alpine
+    image: docker.io/library/postgres:17-bookworm
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-geschiedenis}

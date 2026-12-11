@@ -1,5 +1,5 @@
 # Geschiedenis Achterhoek – web application image (build with `podman build -t geschiedenis-achterhoek .`)
-FROM docker.io/library/node:24-alpine
+FROM docker.io/library/node:24-bookworm-slim
 
 ENV NODE_ENV=production \
     PORT=3000 \
@@ -15,6 +15,6 @@ USER node
 
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
-  CMD wget -qO- http://127.0.0.1:3000/healthz || exit 1
+  CMD node -e "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 CMD ["node", "server.js"]
