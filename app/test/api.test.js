@@ -25,6 +25,23 @@ describe('API', { skip: skipWithoutDb }, () => {
     assert.match(css.text, /\.w3-theme \{color:#fff !important; background-color:#4caf50/);
   });
 
+  test('cross-site state changes are rejected (CSRF)', async () => {
+    const otherOrigin = await mapper.post('/api/pins').set('Origin', 'https://evil.example').send(samplePin());
+    assert.equal(otherOrigin.status, 403);
+    assert.equal(otherOrigin.body.error, 'Verzoek van een andere site geweigerd');
+    const crossSite = await mapper.post('/api/pins').set('Sec-Fetch-Site', 'cross-site').send(samplePin());
+    assert.equal(crossSite.status, 403);
+    const opaque = await ctx.anonymous().post('/api/auth/login').set('Origin', 'null')
+      .send({ username: 'admin', password: 'admin' });
+    assert.equal(opaque.status, 403);
+    // same-origin passes the check and reaches the handler (401: wrong password)
+    const sameOrigin = await ctx.anonymous().post('/api/auth/login').set('Host', 'localhost')
+      .set('Origin', 'http://localhost').set('Sec-Fetch-Site', 'same-origin').send({ username: 'admin', password: 'fout' });
+    assert.equal(sameOrigin.status, 401);
+    const read = await mapper.get('/api/pins').set('Sec-Fetch-Site', 'cross-site');
+    assert.equal(read.status, 200);
+  });
+
   test('registration, login and me', async () => {
     const reg = await ctx.anonymous().post('/api/auth/register').send({ username: 'nieuw', password: 'kort' });
     assert.equal(reg.status, 400);
@@ -165,5 +182,21 @@ describe('API', { skip: skipWithoutDb }, () => {
     await admin.put('/api/auth/password').send({ currentPassword: 'fout', newPassword: 'nieuwwachtwoord' }).expect(400);
     await admin.put('/api/auth/password').send({ currentPassword: 'admin', newPassword: 'nieuwwachtwoord' }).expect(204);
     await ctx.anonymous().post('/api/auth/login').send({ username: 'admin', password: 'nieuwwachtwoord' }).expect(200);
+  });
+});
+
+describe('API rate limits', { skip: skipWithoutDb }, () => {
+  let ctx;
+  before(async () => { ctx = await setupApp({ rateLimit: { windowMs: 60_000, max: 10_000, authMax: 2 } }); });
+  after(() => ctx?.teardown());
+
+  test('login attempts are limited per client', async () => {
+    const attempt = () => ctx.anonymous().post('/api/auth/login').send({ username: 'admin', password: 'fout' });
+    assert.equal((await attempt()).status, 401);
+    assert.equal((await attempt()).status, 401);
+    const blocked = await attempt();
+    assert.equal(blocked.status, 429);
+    assert.equal(blocked.body.error, 'Te veel verzoeken, probeer het later opnieuw');
+    await ctx.anonymous().get('/api/auth/me').expect(200);
   });
 });

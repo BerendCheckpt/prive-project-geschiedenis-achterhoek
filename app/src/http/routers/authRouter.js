@@ -13,19 +13,22 @@ function startSession(req, userId) {
   });
 }
 
-/** @param {{ auth: AuthService }} services */
-export function authRouter({ auth }) {
+/**
+ * @param {{ auth: AuthService }} services
+ * @param {import('express').RequestHandler} credentialLimit rate limit for login and registration
+ */
+export function authRouter({ auth }, credentialLimit) {
   const router = Router();
 
   router.get('/me', (req, res) => res.json({ user: AuthService.toPublic(req.user) }));
 
-  router.post('/register', async (req, res) => {
+  router.post('/register', credentialLimit, async (req, res) => {
     const user = await auth.register(req.body);
     await startSession(req, user.id);
     res.status(201).json({ user: AuthService.toPublic(user) });
   });
 
-  router.post('/login', async (req, res) => {
+  router.post('/login', credentialLimit, async (req, res) => {
     const user = await auth.authenticate(req.body);
     await startSession(req, user.id);
     res.json({ user: AuthService.toPublic(user) });
@@ -39,7 +42,7 @@ export function authRouter({ auth }) {
     });
   });
 
-  router.put('/password', requireRole('user'), async (req, res) => {
+  router.put('/password', credentialLimit, requireRole('user'), async (req, res) => {
     await auth.changePassword(req.user.id, req.body);
     res.status(204).end();
   });
