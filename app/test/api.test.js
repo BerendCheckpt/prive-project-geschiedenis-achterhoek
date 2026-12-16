@@ -40,13 +40,13 @@ describe('API', { skip: skipWithoutDb }, () => {
   });
 
   test('role inheritance on endpoints', async () => {
-    await ctx.anonymous().post('/api/pins').send(samplePin()).expect(401);
-    await user.post('/api/pins').send(samplePin()).expect(403);
-    await mapper.post('/api/categories').send({ name: 'X' }).expect(403);
-    await maintainer.post('/api/pins').send(samplePin()).expect(201); // maintainer inherits mapper
-    await maintainer.post('/api/categories').send({ name: 'Kerk' }).expect(201);
-    await maintainer.get('/api/users').expect(403);
-    await admin.get('/api/users').expect(200);
+    assert.equal((await ctx.anonymous().post('/api/pins').send(samplePin())).status, 401);
+    assert.equal((await user.post('/api/pins').send(samplePin())).status, 403);
+    assert.equal((await mapper.post('/api/categories').send({ name: 'X' })).status, 403);
+    assert.equal((await maintainer.post('/api/pins').send(samplePin())).status, 201); // maintainer inherits mapper
+    assert.equal((await maintainer.post('/api/categories').send({ name: 'Kerk' })).status, 201);
+    assert.equal((await maintainer.get('/api/users')).status, 403);
+    assert.equal((await admin.get('/api/users')).status, 200);
   });
 
   test('pins: ownership, visibility and filters', async () => {
@@ -162,8 +162,12 @@ describe('API', { skip: skipWithoutDb }, () => {
   });
 
   test('password change', async () => {
-    await admin.put('/api/auth/password').send({ currentPassword: 'fout', newPassword: 'nieuwwachtwoord' }).expect(400);
-    await admin.put('/api/auth/password').send({ currentPassword: 'admin', newPassword: 'nieuwwachtwoord' }).expect(204);
-    await ctx.anonymous().post('/api/auth/login').send({ username: 'admin', password: 'nieuwwachtwoord' }).expect(200);
+    const wrong = await admin.put('/api/auth/password').send({ currentPassword: 'fout', newPassword: 'nieuwwachtwoord' });
+    assert.equal(wrong.status, 400);
+    const changed = await admin.put('/api/auth/password').send({ currentPassword: 'admin', newPassword: 'nieuwwachtwoord' });
+    assert.equal(changed.status, 204);
+    const login = await ctx.anonymous().post('/api/auth/login').send({ username: 'admin', password: 'nieuwwachtwoord' });
+    assert.equal(login.status, 200);
+    assert.equal(login.body.user.username, 'admin');
   });
 });

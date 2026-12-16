@@ -60,4 +60,4 @@ class ManageListPage {
   }
 }
 
-new ManageListPage($('script[data-kind]').dataset.kind).init();
+new ManageListPage($('script[data-kind]').dataset.kind).init().catch(Notifier.error);

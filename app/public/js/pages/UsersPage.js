@@ -38,4 +38,4 @@ class UsersPage {
   }
 }
 
-new UsersPage().init();
+new UsersPage().init().catch(Notifier.error);
