@@ -1,5 +1,6 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import request from 'supertest';
 import { samplePin, setupApp, skipWithoutDb } from './helpers.js';
 
 // 1×1 transparent PNG
@@ -23,6 +24,36 @@ describe('API', { skip: skipWithoutDb }, () => {
     await ctx.anonymous().get('/healthz').expect(200, { ok: true });
     const css = await ctx.anonymous().get('/theme.css').expect(200);
     assert.match(css.text, /\.w3-theme \{color:#fff !important; background-color:#4caf50/);
+  });
+
+  test('cross-site state changes are rejected (CSRF)', async () => {
+    const otherOrigin = await mapper.post('/api/pins').set('Origin', 'https://evil.example').send(samplePin());
+    assert.equal(otherOrigin.status, 403);
+    assert.equal(otherOrigin.body.error, 'Verzoek van een andere site geweigerd');
+    const crossSite = await mapper.post('/api/pins').set('Sec-Fetch-Site', 'cross-site').send(samplePin());
+    assert.equal(crossSite.status, 403);
+    const opaque = await ctx.anonymous().post('/api/auth/login').set('Origin', 'null')
+      .send({ username: 'admin', password: 'admin' });
+    assert.equal(opaque.status, 403);
+    // same-origin passes the check and reaches the handler (401: wrong password)
+    const sameOrigin = await ctx.anonymous().post('/api/auth/login').set('Host', 'localhost')
+      .set('Origin', 'http://localhost').set('Sec-Fetch-Site', 'same-origin').send({ username: 'admin', password: 'fout' });
+    assert.equal(sameOrigin.status, 401);
+    const read = await mapper.get('/api/pins').set('Sec-Fetch-Site', 'cross-site');
+    assert.equal(read.status, 200);
+  });
+
+  test('changes need the CSRF token from the cookie (double submit)', async () => {
+    const first = await request(ctx.app).get('/api/auth/me');
+    assert.match(String(first.headers['set-cookie']), /ga\.csrf=[0-9a-f]{64}; Path=\/; SameSite=Strict/);
+    const noToken = await request(ctx.app).post('/api/auth/login').send({ username: 'admin', password: 'admin' });
+    assert.equal(noToken.status, 403);
+    assert.equal(noToken.body.error, 'Beveiligingscode ontbreekt of klopt niet; herlaad de pagina');
+    const wrongToken = await request(ctx.app).post('/api/auth/login').set('Cookie', 'ga.csrf=abc')
+      .set('X-CSRF-Token', 'abd').send({ username: 'admin', password: 'admin' });
+    assert.equal(wrongToken.status, 403);
+    const stolenCookieOnly = await mapper.post('/api/pins').unset('X-CSRF-Token').send(samplePin());
+    assert.equal(stolenCookieOnly.status, 403);
   });
 
   test('registration, login and me', async () => {
@@ -165,5 +196,21 @@ describe('API', { skip: skipWithoutDb }, () => {
     await admin.put('/api/auth/password').send({ currentPassword: 'fout', newPassword: 'nieuwwachtwoord' }).expect(400);
     await admin.put('/api/auth/password').send({ currentPassword: 'admin', newPassword: 'nieuwwachtwoord' }).expect(204);
     await ctx.anonymous().post('/api/auth/login').send({ username: 'admin', password: 'nieuwwachtwoord' }).expect(200);
+  });
+});
+
+describe('API rate limits', { skip: skipWithoutDb }, () => {
+  let ctx;
+  before(async () => { ctx = await setupApp({ rateLimit: { windowMs: 60_000, max: 10_000, authMax: 2 } }); });
+  after(() => ctx?.teardown());
+
+  test('login attempts are limited per client', async () => {
+    const attempt = () => ctx.anonymous().post('/api/auth/login').send({ username: 'admin', password: 'fout' });
+    assert.equal((await attempt()).status, 401);
+    assert.equal((await attempt()).status, 401);
+    const blocked = await attempt();
+    assert.equal(blocked.status, 429);
+    assert.equal(blocked.body.error, 'Te veel verzoeken, probeer het later opnieuw');
+    await ctx.anonymous().get('/api/auth/me').expect(200);
   });
 });

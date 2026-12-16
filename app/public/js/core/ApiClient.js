@@ -5,6 +5,12 @@ export class ApiError extends Error {
   }
 }
 
+/** The CSRF token the server keeps in the ga.csrf cookie; sent back in a header on every change. */
+function csrfToken() {
+  const match = document.cookie.match(/(?:^|;\s*)ga\.csrf=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : '';
+}
+
 /** JSON client for the /api endpoints. */
 export class ApiClient {
   constructor(base = '/api') {
@@ -13,6 +19,7 @@ export class ApiClient {
 
   async request(path, { method = 'GET', body, form, params } = {}) {
     const options = { method, headers: { Accept: 'application/json' }, credentials: 'same-origin' };
+    if (method !== 'GET') options.headers['X-CSRF-Token'] = csrfToken();
     if (form) options.body = form;
     else if (body !== undefined) {
       options.headers['Content-Type'] = 'application/json';

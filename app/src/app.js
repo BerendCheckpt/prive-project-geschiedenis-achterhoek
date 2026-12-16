@@ -1,6 +1,6 @@
 import express from 'express';
 import { errorHandler, notFound } from './errors.js';
-import { securityHeaders } from './security.js';
+import { csrfProtection, rateLimiter, securityHeaders } from './security.js';
 import { loadUser, sessionMiddleware } from './http/middleware.js';
 import { authRouter } from './http/routers/authRouter.js';
 import { pinRouter } from './http/routers/pinRouter.js';
@@ -16,6 +16,7 @@ export function createApp({ config, db, services, storage }) {
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
   app.use(securityHeaders);
+  app.use(rateLimiter(config.rateLimit.windowMs, config.rateLimit.max));
 
   app.get('/healthz', async (req, res) => {
     await db.query('SELECT 1');
@@ -38,8 +39,9 @@ export function createApp({ config, db, services, storage }) {
   const api = express.Router();
   api.use(express.json({ limit: '1mb' }));
   api.use(sessionMiddleware(db.pool, { secret: config.sessionSecret, secure: config.secureCookies }));
+  api.use(csrfProtection); // before any handler that uses the session
   api.use(loadUser(services.auth));
-  api.use('/auth', authRouter(services));
+  api.use('/auth', authRouter(services, rateLimiter(config.rateLimit.windowMs, config.rateLimit.authMax)));
   api.use('/pins', pinRouter(services));
   api.use('/routes', routeRouter(services));
   api.use('/favorites', favoriteRouter(services));

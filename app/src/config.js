@@ -11,12 +11,19 @@ if (production && !process.env.SESSION_SECRET) {
 const config = {
   production,
   port: Number(process.env.PORT) || 3000,
-  databaseUrl: process.env.DATABASE_URL || 'postgres://geschiedenis:geschiedenis@localhost:5432/geschiedenis',
+  // Without DATABASE_URL the pg client takes the user and password from PGUSER/PGPASSWORD.
+  databaseUrl: process.env.DATABASE_URL || 'postgres://localhost:5432/geschiedenis',
   sessionSecret: process.env.SESSION_SECRET || 'dev-only-session-secret',
   secureCookies: process.env.SECURE_COOKIES === 'true',
   mediaDir: path.resolve(process.env.MEDIA_DIR || path.join(appDir, '..', 'data', 'media')),
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB) || 200,
   seedDemo: process.env.SEED_DEMO === 'true',
+  // Requests per client IP per window: `max` for the whole app, `authMax` for login/register.
+  rateLimit: {
+    windowMs: 15 * 60 * 1000,
+    max: Number(process.env.RATE_LIMIT_MAX) || 1000,
+    authMax: Number(process.env.RATE_LIMIT_AUTH_MAX) || 20,
+  },
   publicDir: path.join(appDir, 'public'),
 };
 

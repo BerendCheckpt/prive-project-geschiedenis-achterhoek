@@ -3,7 +3,8 @@ import { text } from '../validate.js';
 import { PasswordHasher } from './PasswordHasher.js';
 
 const USERNAME = /^[a-zA-Z0-9_.-]{3,32}$/;
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+// Domain labels cannot contain a dot, so each dot has one place to match (no backtracking blow-up).
+const EMAIL = /^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/;
 
 export class AuthService {
   /** @param {import('../db/repositories/Repositories.js').Repositories} repos */
