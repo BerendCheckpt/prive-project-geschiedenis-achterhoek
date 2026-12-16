@@ -60,4 +60,4 @@ class PinPage {
   }
 }
 
-new PinPage().init();
+new PinPage().init().catch(Notifier.error);

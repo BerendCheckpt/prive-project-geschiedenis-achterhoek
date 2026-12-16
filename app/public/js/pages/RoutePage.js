@@ -105,4 +105,4 @@ class RoutePage {
   }
 }
 
-new RoutePage().init();
+new RoutePage().init().catch(Notifier.error);

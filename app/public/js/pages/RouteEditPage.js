@@ -77,4 +77,4 @@ class RouteEditPage {
   }
 }
 
-new RouteEditPage().init();
+new RouteEditPage().init().catch(Notifier.error);

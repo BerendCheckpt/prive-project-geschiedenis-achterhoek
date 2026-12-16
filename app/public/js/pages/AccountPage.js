@@ -23,4 +23,4 @@ class AccountPage {
   }
 }
 
-new AccountPage().init();
+new AccountPage().init().catch(Notifier.error);

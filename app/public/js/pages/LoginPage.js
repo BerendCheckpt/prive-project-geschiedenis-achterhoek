@@ -43,4 +43,4 @@ class LoginPage {
   }
 }
 
-new LoginPage().init();
+new LoginPage().init().catch(Notifier.error);

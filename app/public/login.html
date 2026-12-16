@@ -21,17 +21,17 @@
         </div>
 
         <form class="w3-container w3-padding-16" id="login">
-          <p><label>Gebruikersnaam of e-mail</label><input class="w3-input w3-border" name="username" autocomplete="username" required></p>
-          <p><label>Wachtwoord</label><input class="w3-input w3-border" name="password" type="password" autocomplete="current-password" required></p>
+          <p><label for="login-username">Gebruikersnaam of e-mail</label><input class="w3-input w3-border" id="login-username" name="username" autocomplete="username" required></p>
+          <p><label for="login-password">Wachtwoord</label><input class="w3-input w3-border" id="login-password" name="password" type="password" autocomplete="current-password" required></p>
           <button class="w3-button w3-theme w3-round w3-block">Inloggen</button>
         </form>
 
         <form class="w3-container w3-padding-16 w3-hide" id="register">
           <p class="w3-small">Met een account kun je verhalen als favoriet bewaren.</p>
-          <p><label>Gebruikersnaam</label><input class="w3-input w3-border" name="username" autocomplete="username" required minlength="3" maxlength="32"></p>
-          <p><label>Naam (optioneel)</label><input class="w3-input w3-border" name="displayName" autocomplete="name" maxlength="100"></p>
-          <p><label>E-mail (optioneel)</label><input class="w3-input w3-border" name="email" type="email" autocomplete="email"></p>
-          <p><label>Wachtwoord (minimaal 8 tekens)</label><input class="w3-input w3-border" name="password" type="password" autocomplete="new-password" required minlength="8"></p>
+          <p><label for="reg-username">Gebruikersnaam</label><input class="w3-input w3-border" id="reg-username" name="username" autocomplete="username" required minlength="3" maxlength="32"></p>
+          <p><label for="reg-name">Naam (optioneel)</label><input class="w3-input w3-border" id="reg-name" name="displayName" autocomplete="name" maxlength="100"></p>
+          <p><label for="reg-email">E-mail (optioneel)</label><input class="w3-input w3-border" id="reg-email" name="email" type="email" autocomplete="email"></p>
+          <p><label for="reg-password">Wachtwoord (minimaal 8 tekens)</label><input class="w3-input w3-border" id="reg-password" name="password" type="password" autocomplete="new-password" required minlength="8"></p>
           <button class="w3-button w3-theme w3-round w3-block">Account aanmaken</button>
         </form>
       </div>

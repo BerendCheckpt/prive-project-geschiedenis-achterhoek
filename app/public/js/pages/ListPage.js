@@ -58,4 +58,4 @@ class ListPage {
   }
 }
 
-new ListPage($('script[data-kind]').dataset.kind).init();
+new ListPage($('script[data-kind]').dataset.kind).init().catch(Notifier.error);

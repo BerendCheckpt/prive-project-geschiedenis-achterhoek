@@ -35,4 +35,4 @@ class ThemePage {
   }
 }
 
-new ThemePage().init();
+new ThemePage().init().catch(Notifier.error);

@@ -139,4 +139,4 @@ class PinEditPage {
   }
 }
 
-new PinEditPage().init();
+new PinEditPage().init().catch(Notifier.error);

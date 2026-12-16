@@ -63,4 +63,4 @@ class MapPage {
   }
 }
 
-new MapPage().init();
+new MapPage().init().catch(Notifier.error);
