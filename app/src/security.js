@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
 import { HttpError } from './errors.js';
 
@@ -29,22 +30,51 @@ export function securityHeaders(req, res, next) {
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
+export const CSRF_COOKIE = 'ga.csrf';
+export const CSRF_HEADER = 'X-CSRF-Token';
+
 /**
- * CSRF protection for the cookie session: state-changing requests must come from this site.
- * Browsers send Origin (and Sec-Fetch-Site) on every POST/PUT/PATCH/DELETE, so a cross-site
- * form or fetch is rejected. Non-browser clients without these headers carry no victim cookie.
+ * CSRF protection for the cookie session (double-submit token). Every API response sets a random
+ * `ga.csrf` cookie if the browser has none; the front end copies it into the X-CSRF-Token header
+ * of each state-changing request. Another site can make the browser send the cookie, but cannot
+ * read it, so it cannot set the matching header. As a second line, requests that the browser marks
+ * as cross-site (Origin / Sec-Fetch-Site) are rejected too.
  */
 export function csrfProtection(req, res, next) {
-  if (SAFE_METHODS.has(req.method)) return next();
-  const fetchSite = req.get('Sec-Fetch-Site');
-  if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') {
-    return next(new HttpError(403, 'Verzoek van een andere site geweigerd'));
+  const cookieToken = readCookie(req, CSRF_COOKIE);
+  if (!cookieToken) {
+    // Readable by the page script (not httpOnly): it has to copy the value into the header.
+    // The literal name keeps CodeQL's js/missing-token-validation able to see this is a CSRF cookie.
+    res.cookie('ga.csrf', randomBytes(32).toString('hex'), { sameSite: 'strict', secure: req.secure, path: '/' });
   }
-  const origin = req.get('Origin');
-  if (origin && !isSameHost(origin, req.get('Host'))) {
-    return next(new HttpError(403, 'Verzoek van een andere site geweigerd'));
+  if (SAFE_METHODS.has(req.method)) return next();
+  if (isCrossSite(req)) return next(new HttpError(403, 'Verzoek van een andere site geweigerd'));
+  if (!tokensMatch(cookieToken, req.get(CSRF_HEADER))) {
+    return next(new HttpError(403, 'Beveiligingscode ontbreekt of klopt niet; herlaad de pagina'));
   }
   next();
+}
+
+function readCookie(req, name) {
+  for (const part of (req.get('Cookie') || '').split(';')) {
+    const [key, ...value] = part.trim().split('=');
+    if (key === name) return decodeURIComponent(value.join('='));
+  }
+  return undefined;
+}
+
+function tokensMatch(cookieToken, headerToken) {
+  if (!cookieToken || !headerToken) return false;
+  const a = Buffer.from(cookieToken);
+  const b = Buffer.from(headerToken);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function isCrossSite(req) {
+  const fetchSite = req.get('Sec-Fetch-Site');
+  if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') return true;
+  const origin = req.get('Origin');
+  return Boolean(origin) && !isSameHost(origin, req.get('Host'));
 }
 
 function isSameHost(origin, host) {

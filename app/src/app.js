@@ -39,7 +39,7 @@ export function createApp({ config, db, services, storage }) {
   const api = express.Router();
   api.use(express.json({ limit: '1mb' }));
   api.use(sessionMiddleware(db.pool, { secret: config.sessionSecret, secure: config.secureCookies }));
-  api.use(csrfProtection); // right after the session cookie, before any handler that uses it
+  api.use(csrfProtection); // before any handler that uses the session
   api.use(loadUser(services.auth));
   api.use('/auth', authRouter(services, rateLimiter(config.rateLimit.windowMs, config.rateLimit.authMax)));
   api.use('/pins', pinRouter(services));

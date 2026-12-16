@@ -1,5 +1,6 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import request from 'supertest';
 import { samplePin, setupApp, skipWithoutDb } from './helpers.js';
 
 // 1×1 transparent PNG
@@ -40,6 +41,19 @@ describe('API', { skip: skipWithoutDb }, () => {
     assert.equal(sameOrigin.status, 401);
     const read = await mapper.get('/api/pins').set('Sec-Fetch-Site', 'cross-site');
     assert.equal(read.status, 200);
+  });
+
+  test('changes need the CSRF token from the cookie (double submit)', async () => {
+    const first = await request(ctx.app).get('/api/auth/me');
+    assert.match(String(first.headers['set-cookie']), /ga\.csrf=[0-9a-f]{64}; Path=\/; SameSite=Strict/);
+    const noToken = await request(ctx.app).post('/api/auth/login').send({ username: 'admin', password: 'admin' });
+    assert.equal(noToken.status, 403);
+    assert.equal(noToken.body.error, 'Beveiligingscode ontbreekt of klopt niet; herlaad de pagina');
+    const wrongToken = await request(ctx.app).post('/api/auth/login').set('Cookie', 'ga.csrf=abc')
+      .set('X-CSRF-Token', 'abd').send({ username: 'admin', password: 'admin' });
+    assert.equal(wrongToken.status, 403);
+    const stolenCookieOnly = await mapper.post('/api/pins').unset('X-CSRF-Token').send(samplePin());
+    assert.equal(stolenCookieOnly.status, 403);
   });
 
   test('registration, login and me', async () => {
