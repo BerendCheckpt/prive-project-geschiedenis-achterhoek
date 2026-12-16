@@ -8,7 +8,7 @@ const CSP = [
   "default-src 'self'",
   "script-src 'self'",
   // OpenLayers sets inline styles on its controls and overlays
-  "style-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
   `img-src 'self' data: blob: ${TILE_HOSTS}`,
   `connect-src 'self' ${TILE_HOSTS}`,
   "media-src 'self' blob:",

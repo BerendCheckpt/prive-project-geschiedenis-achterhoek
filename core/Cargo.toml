@@ -1,0 +1,7 @@
+[workspace]
+resolver = "3"
+members = ["map/func-core","map/geo-core", "map/geo-wasm"]
+
+[profile.release]
+opt-level = "s"
+lto = true
