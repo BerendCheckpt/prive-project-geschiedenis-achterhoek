@@ -6,9 +6,9 @@ const TILE_HOSTS ='https://tile.openstreetmap.org https://*.tile.openstreetmap.o
 
 const CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
   // OpenLayers sets inline styles on its controls and overlays
-  "style-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+  "style-src 'self'",
   `img-src 'self' data: blob: ${TILE_HOSTS}`,
   `connect-src 'self' ${TILE_HOSTS}`,
   "media-src 'self' blob:",

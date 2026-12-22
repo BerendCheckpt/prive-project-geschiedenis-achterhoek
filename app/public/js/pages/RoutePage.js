@@ -1,6 +1,7 @@
 import { api } from '../core/ApiClient.js';
 import { Layout } from '../core/Layout.js';
 import { $, $$, Notifier, esc, queryParam } from '../core/dom.js';
+import { Geo } from '../core/Geo.js';
 import { MapView } from '../components/MapView.js';
 import { PinCard } from '../components/PinCard.js';
 
@@ -11,12 +12,13 @@ const formatDistance = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).t
 class RoutePage {
   async init() {
     await Layout.init();
+    await Geo.load();
     try {
       this.route = (await api.get(`/routes/${encodeURIComponent(queryParam('id'))}`)).route;
     } catch (err) {
       return Notifier.error(err);
     }
-    this.nextIndex = 0;
+    this.routeFollower = Geo.create_route_follower(this.route.stops, ARRIVED_METRES);
     this.render();
   }
 
@@ -40,7 +42,7 @@ class RoutePage {
   }
 
   length() {
-    return this.route.stops.slice(1).reduce((sum, stop, i) => sum + MapView.distance(this.route.stops[i], stop), 0);
+    return Geo.route_length(this.route.stops);
   }
 
   renderStops(position) {
@@ -75,11 +77,11 @@ class RoutePage {
   /** Advances to the next stop once the user is within ARRIVED_METRES of the current one. */
   updatePosition(position) {
     const stops = this.route.stops;
-    while (this.nextIndex < stops.length - 1 && MapView.distance(position, stops[this.nextIndex]) < ARRIVED_METRES) {
+    while (this.nextIndex < stops.length - 1 && MapView.distance(position, this.routeFollower.next) < ARRIVED_METRES) {
       this.nextIndex += 1;
     }
-    const next = stops[this.nextIndex];
-    const distance = MapView.distance(position, next);
+    
+    const distance = MapView.distance(position, this.routeFollower.next);
     const panel = $('#next-stop');
     panel.innerHTML = distance < ARRIVED_METRES
       ? `<b>Je bent bij stop ${this.nextIndex + 1}:</b> <a href="/pin.html?id=${next.id}">${esc(next.title)}</a>`
