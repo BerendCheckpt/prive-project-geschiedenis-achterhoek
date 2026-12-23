@@ -5,8 +5,6 @@ import { Geo } from '../core/Geo.js';
 import { MapView } from '../components/MapView.js';
 import { PinCard } from '../components/PinCard.js';
 
-const ARRIVED_METRES = 40;
-
 const formatDistance = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
 
 class RoutePage {
@@ -18,7 +16,6 @@ class RoutePage {
     } catch (err) {
       return Notifier.error(err);
     }
-    this.routeFollower = Geo.create_route_follower(this.route.stops, ARRIVED_METRES);
     this.render();
   }
 
@@ -56,6 +53,8 @@ class RoutePage {
     const button = $('#follow');
     if (this.following) {
       this.following = false;
+      this.routeFollower.free();
+      this.routeFollower = null
       this.map.stopTracking();
       button.textContent = '▶ Route volgen';
       $('#next-stop').classList.add('w3-hide');
@@ -63,6 +62,7 @@ class RoutePage {
       return;
     }
     this.following = true;
+    this.routeFollower = Geo.follow(this.route.stops);
     button.textContent = '■ Stoppen met volgen';
     this.map.startTracking({
       follow: true,
@@ -78,10 +78,10 @@ class RoutePage {
   updatePosition(position) {
     const stops = this.route.stops;
     while (this.nextIndex < stops.length - 1 && MapView.distance(position, this.routeFollower.next) < ARRIVED_METRES) {
-      this.nextIndex += 1;
+      this.nextIndex = this.routeFollower.update(position.lat, position.lon);
     }
     
-    const distance = MapView.distance(position, this.routeFollower.next);
+    const distance = MapView.distance(position, this.routeFollower.nextStopIndex);
     const panel = $('#next-stop');
     panel.innerHTML = distance < ARRIVED_METRES
       ? `<b>Je bent bij stop ${this.nextIndex + 1}:</b> <a href="/pin.html?id=${next.id}">${esc(next.title)}</a>`
