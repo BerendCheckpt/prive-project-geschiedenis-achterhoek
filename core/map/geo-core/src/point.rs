@@ -1,5 +1,5 @@
 // Store the radius of the Earth for calculations.
-pub const EARTH_RADIUS_METERS: f64 = 6_371_000.0;
+pub const EARTH_RADIUS_METERS: f64 = 6_371_008.8;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Point {
@@ -34,7 +34,7 @@ impl Point {
 pub fn route_length(stops: &[Point]) -> f64 {
     return stops.windows(2)
         .map(|pair: &[Point]| pair[0].distance_to(&pair[1]))
-        .fold(0.0, | total, leg | total + leg);
+        .fold(0.0, | total: f64, leg: f64 | total + leg);
 }
 
 #[cfg(test)]
@@ -47,10 +47,10 @@ mod tests {
 
     #[test]
     fn one_degree_of_latitude() {
-        let distance = Point::new(0.0, 0.0).distance_to(&Point::new(1.0, 0.0));
+        let distance: f64 = Point::new(0.0, 0.0).distance_to(&Point::new(1.0, 0.0));
         assert_close(
             distance, 
-            111194.92664455874, 
+            111195.0802335329, 
             0.01
         );
     }
@@ -103,7 +103,7 @@ mod tests {
 
         assert_close(
             route_length(&stops), 
-            222389.85328911748, 
+            222390.1604670658, 
             1e-9
         );
     }

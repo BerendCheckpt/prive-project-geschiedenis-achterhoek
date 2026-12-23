@@ -1,6 +1,7 @@
 import init, { 
     distance_meters, 
-    route_length_meters 
+    route_length_meters,
+    RouteFollower
 } from "../../wasm/geo/geo_wasm.js";
 
 export class Geo {
@@ -14,6 +15,10 @@ export class Geo {
     static load(wasm) {
         const source = wasm ? { module_or_path: wasm } : undefined;
         return (Geo.#ready ??= init(source).then(() => Geo));
+    }
+
+    static follow(stops, arrivedMeters = 40) {
+        return new RouteFollower(Geo.#flat(stops), arrivedMeters);
     }
 
     static distance (a, b) {

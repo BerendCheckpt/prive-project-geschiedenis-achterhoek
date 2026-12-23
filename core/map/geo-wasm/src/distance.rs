@@ -49,9 +49,8 @@ mod tests {
     }
 
     #[test]
-    fn distance_meters_calculates_distance() {
-        let distance = distance_meters(0.0, 0.0, 1.0, 0.0);
-        assert!((distance - 111194.92664455874).abs() < 0.01);
+    fn points_only_returns_pairs() {
+        assert_eq!(to_points(&[52.000, 6.0, 52.001]).len(), 1);
     }
 
     #[test]

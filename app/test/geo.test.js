@@ -16,7 +16,7 @@ function haversine(a, b) {
     const h =
     Math.sin(dLat) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon) ** 2;
 
-    return 2 * 6371000.0 * Math.asin(Math.sqrt(h));
+    return 2 * 6371008.8 * Math.asin(Math.sqrt(h));
 }
 
 const doetinchem = { lat: 51.965, lon: 6.288 };
@@ -39,7 +39,7 @@ test('Distances can be calculated with strings.', () => {
     assert.equal(Geo.distance(a, b), Geo.distance(doetinchem, winterswijk));
 });
 
-test('Rout length adds up all the distances between consecutive stops.', () => {
+test('Route length adds up all the distances between consecutive stops.', () => {
     const legs = haversine(stops[0], stops[1]) + haversine(stops[1], stops[2]);
     assert.ok(Math.abs(Geo.routeLength(stops) - legs) < 1e-6);
 });
@@ -48,3 +48,21 @@ test('A route with one stop or less has a lenght of 0.', () => {
     assert.equal(Geo.routeLength([stops[0]]), 0);
     assert.equal(Geo.routeLength([]), 0);
 });
+
+test('follow() returns a RouteFollower that keeps track its next stop.', () => {
+    const follower = Geo.follow(stops);
+
+    try {
+        assert.equal(follower.nextStopIndex, 0);
+        assert.equal(follower.update(52.0001, 6.0), 1);
+        assert.equal(follower.nextStopIndex, 1);
+    } finally {
+        follower.free();
+    }
+})
+
+test('A freed follower can not be reused.', () => {
+    const follower = Geo.follow(stops);
+    follower.free();
+    assert.throws(() => follower.update(52.0001, 6.0), /null pointer/);
+})

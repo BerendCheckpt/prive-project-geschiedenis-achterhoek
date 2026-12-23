@@ -42,7 +42,7 @@ class RoutePage {
   }
 
   length() {
-    return Geo.route_length(this.route.stops);
+    return Geo.routeLength(this.route.stops);
   }
 
   renderStops(position) {
