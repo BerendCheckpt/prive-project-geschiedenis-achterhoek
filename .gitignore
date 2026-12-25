@@ -3,10 +3,6 @@ node_modules/
 data/
 *.log
 .DS_Store
-core/map/geo-wasm/Cargo.toml
-core/map/geo-core/Cargo.toml
 core/target/
 core/Cargo.lock
-app/package-lock.json
-app/package-lock.json
 app/package-lock.json

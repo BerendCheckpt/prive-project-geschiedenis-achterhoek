@@ -21,6 +21,7 @@ pub struct Route {
 pub struct Stop {
     pub pin_id: u32,
     pub title: String,
+    pub summary: String,
     pub lat: f64,
     pub lon: f64,
 }
@@ -90,6 +91,42 @@ fn check(stops: &[Stop]) -> Result<(), GpxError> {
     return Ok(());
 }
 
+fn push_gpx_stop_waypoints(xml_lines: &mut Vec<String>, stops: &[Stop], base_xml: &str, indent: &str) {
+    for stop in stops {
+        xml_lines.push(format!(r#"{}<wpt lat="{}" lon="{}">"#, indent, stop.lat, stop.lon));
+        xml_lines.push(format!(r#"{}    <name>{}</name>"#, indent, xml(&stop.title)));
+        if stop.summary.is_empty() {
+            xml_lines.push(format!("{indent}    <desc>{}</desc>", xml(&stop.summary)));
+        } else {
+            xml_lines.push(format!("{indent}    <desc></desc>"));
+        }
+        
+        xml_lines.push(format!(
+            r#"{indent}    <link href="{base_xml}/pins/{}"/>"#,
+            stop.pin_id
+        ));
+        xml_lines.push(format!("{indent}</wpt>"));
+    }
+}
+
+fn push_gpx_stop_rtept(xml_lines: &mut Vec<String>, stops: &[Stop], base_xml: &str, indent: &str) {
+    for stop in stops {
+        xml_lines.push(format!(
+            r#"{indent}    <rtept lat="{}" lon="{}">"#,
+            stop.lat, stop.lon
+        ));
+        
+        xml_lines.push(format!("{indent}        <name>{}</name>", xml(&stop.title)));
+
+        xml_lines.push(format!(
+            r#"{indent}        <link href="{base_xml}/pins/{}"/>"#,
+            stop.pin_id
+        ));
+
+        xml_lines.push(format!("{indent}    </rtept>"));
+    }
+}
+
 /*
 * Hier schkrijven wij een xml bestand voor GPX met daarin alle stops.
 * 1) het begint met een XML versie.
@@ -111,35 +148,24 @@ pub fn to_gpx(route: &Route, stops: &[Stop], base_url: &str) -> Result<String, G
         .to_string(),
     );
 
-    xml_lines.push("<metadata>".to_string());
-    xml_lines.push(format!("<name>{name_xml}</name>"));
+    xml_lines.push("    <metadata>".to_string());
+    xml_lines.push(format!("        <name>{name_xml}</name>"));
 
     if let Some(summary) = &route.summary {
-        xml_lines.push(format!("<desc>{}</desc>", xml(summary)));
+        xml_lines.push(format!("        <desc>{}</desc>", xml(summary)));
     }
 
-    xml_lines.push(format!(r#"<link href="{base_xml}/routes/{}"/>"#, route.id));
-    xml_lines.push("</metadata>".to_string());
-    xml_lines.push("<rte>".to_string());
-    xml_lines.push(format!("<name>{name_xml}</name>"));
+    xml_lines.push(format!(r#"      <link href="{base_xml}/routes/{}"/>"#, route.id));
+    xml_lines.push("    </metadata>".to_string());
 
-    for stop in stops {
-        xml_lines.push(format!(
-            r#"<rtept lat="{}" lon="{}">"#,
-            stop.lat, stop.lon
-        ));
-        
-        xml_lines.push(format!("<name>{}</name>", xml(&stop.title)));
+    push_gpx_stop_waypoints(&mut xml_lines, stops, &base_xml, "    ");
 
-        xml_lines.push(format!(
-            r#"<link href="{base_xml}/pins/{}"/>"#,
-            stop.pin_id
-        ));
+    xml_lines.push("    <rte>".to_string());
+    xml_lines.push(format!("        <name>{name_xml}</name>"));
 
-        xml_lines.push("</rtept>".to_string());
-    }
+    push_gpx_stop_rtept(&mut xml_lines, stops, &base_xml, "        ");
 
-    xml_lines.push("</rte>".to_string());
+    xml_lines.push("    </rte>".to_string());
     xml_lines.push("</gpx>".to_string());
 
     return Ok(xml_lines.join("\n") + "\n");
@@ -162,12 +188,14 @@ mod tests {
             Stop {
                 pin_id: 31,
                 title: "Huis \"De Kemnade\"".to_string(),
+                summary: "Een huis waar de familie De Kemnade heeft gewoont.".to_string(),
                 lat: 51.93,
                 lon: 6.32,
             },
             Stop {
                 pin_id: 32,
                 title: "Stuw <1920>".to_string(),
+                summary: "De stuw uit 1920".to_string(),
                 lat: 52.0,
                 lon: 6.5,
             }
@@ -192,22 +220,22 @@ mod tests {
     fn the_whole_document() {
         let expected: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="Geschiedenis Achterhoek" xmlns="http://www.topografix.com/GPX/1/1">
-<metadata>
-<name>Langs de Oude IJssel</name>
-<desc>Kastelen &amp; molens</desc>
-<link href="https://example.test/routes/7"/>
-</metadata>
-<rte>
-<name>Langs de Oude IJssel</name>
-<rtept lat="51.93" lon="6.32">
-<name>Huis &quot;De Kemnade&quot;</name>
-<link href="https://example.test/pins/31"/>
-</rtept>
-<rtept lat="52" lon="6.5">
-<name>Stuw &lt;1920&gt;</name>
-<link href="https://example.test/pins/32"/>
-</rtept>
-</rte>
+    <metadata>
+        <name>Langs de Oude IJssel</name>
+        <desc>Kastelen &amp; molens</desc>
+        <link href="https://example.test/routes/7"/>
+    </metadata>
+    <rte>
+        <name>Langs de Oude IJssel</name>
+        <rtept lat="51.93" lon="6.32">
+            <name>Huis &quot;De Kemnade&quot;</name>
+            <link href="https://example.test/pins/31"/>
+        </rtept>
+        <rtept lat="52" lon="6.5">
+            <name>Stuw &lt;1920&gt;</name>
+            <link href="https://example.test/pins/32"/>
+        </rtept>
+    </rte>
 </gpx>
 "#;
 
