@@ -1,7 +1,8 @@
 import init, { 
     distance_meters, 
     route_length_meters,
-    RouteFollower
+    RouteFollower,
+    route_gpx,
 } from "../../wasm/geo/geo_wasm.js";
 
 export class Geo {
@@ -19,6 +20,10 @@ export class Geo {
 
     static follow(stops, arrivedMeters = 40) {
         return new RouteFollower(Geo.#flat(stops), arrivedMeters);
+    }
+
+    static gpx(route, stops, baseUrl) {
+        return route_gpx(route, stops, baseUrl);
     }
 
     static distance (a, b) {

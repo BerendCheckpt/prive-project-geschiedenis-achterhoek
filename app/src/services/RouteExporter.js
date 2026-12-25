@@ -6,6 +6,8 @@ const coord = (p) => `${Number(p.lat).toFixed(6)},${Number(p.lon).toFixed(6)}`;
 
 const APPLE_FLAGS = { walking: 'w', bicycling: 'c', driving: 'd' };
 
+import { Geo } from '../../public/js/core/Geo.js';
+
 /**
  * Turns a route and its ordered stops into a GPX file or deep links for Google Maps and
  * Apple Maps. Map apps accept a limited number of stops per link, so long routes are
@@ -16,6 +18,10 @@ export class RouteExporter {
 
   constructor({ maxStopsPerLink = 10 } = {}) {
     this.maxStopsPerLink = maxStopsPerLink;
+  }
+
+  async init() {
+    await Geo.load();
   }
 
   /** Legs of at most maxStopsPerLink stops; each leg starts where the previous one ended. */

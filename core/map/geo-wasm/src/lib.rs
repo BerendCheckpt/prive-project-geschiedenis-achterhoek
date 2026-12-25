@@ -1,5 +1,6 @@
 mod distance;
 mod route_follower;
+mod gpx;
 
 pub use distance::{ 
     distance_meters,
@@ -7,3 +8,6 @@ pub use distance::{
 };
 
 pub use route_follower::FollowerWasmWrapper;
+
+pub use gpx::route_gpx;
+
