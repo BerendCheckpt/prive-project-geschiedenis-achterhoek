@@ -155,7 +155,7 @@ pub fn to_gpx(route: &Route, stops: &[Stop], base_url: &str) -> Result<String, G
         xml_lines.push(format!("        <desc>{}</desc>", xml(summary)));
     }
 
-    xml_lines.push(format!(r#"      <link href="{base_xml}/routes/{}"/>"#, route.id));
+    xml_lines.push(format!(r#"        <link href="{base_xml}/routes/{}"/>"#, route.id));
     xml_lines.push("    </metadata>".to_string());
 
     push_gpx_stop_waypoints(&mut xml_lines, stops, &base_xml, "    ");
@@ -225,6 +225,16 @@ mod tests {
         <desc>Kastelen &amp; molens</desc>
         <link href="https://example.test/routes/7"/>
     </metadata>
+    <wpt lat="51.93" lon="6.32">
+        <name>Huis &quot;De Kemnade&quot;</name>
+        <desc>Een huis waar de familie De Kemnade heeft gewoont.</desc>
+        <link href="https://example.test/pins/31" />
+    </wpt>
+    <wpt lat="52" lon="6.5">
+        <name>Stuw &lt;1920&gt;</name>
+        <desc>De stuw uit 1920</desc>
+        <link href="https://example.test/pins/32" />
+    </wpt>
     <rte>
         <name>Langs de Oude IJssel</name>
         <rtept lat="51.93" lon="6.32">
