@@ -1,5 +1,6 @@
 /* global ol */
 import { PinCard } from './PinCard.js';
+import { Geo } from '../core/Geo.js';
 
 const ACHTERHOEK = [6.55, 51.95]; // lon, lat
 
@@ -209,7 +210,7 @@ export class MapView {
 
   /** Distance in metres between two {lat, lon} points. */
   static distance(a, b) {
-    return ol.sphere.getDistance([a.lon, a.lat], [b.lon, b.lat]);
+    return Geo.distance(a, b);
   }
 
   updateSize() {

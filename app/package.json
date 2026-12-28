@@ -10,7 +10,7 @@
   },
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js",
+    "dev": "export $(grep '^#' .env -v | xargs) && node --watch server.js",
     "migrate": "node src/db/cli.js migrate",
     "seed": "node src/db/cli.js seed",
     "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",

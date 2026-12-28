@@ -1,16 +1,18 @@
 import { api } from '../core/ApiClient.js';
 import { Layout } from '../core/Layout.js';
 import { $, $$, Notifier, esc, queryParam } from '../core/dom.js';
+import { Geo } from '../core/Geo.js';
 import { MapView } from '../components/MapView.js';
 import { PinCard } from '../components/PinCard.js';
 
-const ARRIVED_METRES = 40;
+const ARRIVED_METERS = 40.0;
 
 const formatDistance = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
 
 class RoutePage {
   async init() {
     await Layout.init();
+    await Geo.load();
     try {
       this.route = (await api.get(`/routes/${encodeURIComponent(queryParam('id'))}`)).route;
     } catch (err) {
@@ -40,7 +42,7 @@ class RoutePage {
   }
 
   length() {
-    return this.route.stops.slice(1).reduce((sum, stop, i) => sum + MapView.distance(this.route.stops[i], stop), 0);
+    return Geo.routeLength(this.route.stops);
   }
 
   renderStops(position) {
@@ -54,6 +56,8 @@ class RoutePage {
     const button = $('#follow');
     if (this.following) {
       this.following = false;
+      this.routeFollower.free();
+      this.routeFollower = null
       this.map.stopTracking();
       button.textContent = '▶ Route volgen';
       $('#next-stop').classList.add('w3-hide');
@@ -61,6 +65,7 @@ class RoutePage {
       return;
     }
     this.following = true;
+    this.routeFollower = Geo.follow(this.route.stops, ARRIVED_METERS);
     button.textContent = '■ Stoppen met volgen';
     this.map.startTracking({
       follow: true,
@@ -72,16 +77,18 @@ class RoutePage {
     });
   }
 
-  /** Advances to the next stop once the user is within ARRIVED_METRES of the current one. */
+  /** Advances to the next stop once the user is within ARRIVED_METERS of the current one. */
   updatePosition(position) {
     const stops = this.route.stops;
-    while (this.nextIndex < stops.length - 1 && MapView.distance(position, stops[this.nextIndex]) < ARRIVED_METRES) {
-      this.nextIndex += 1;
+    while (this.nextIndex < stops.length - 1 && MapView.distance(position, stops[this.nextIndex]) < ARRIVED_METERS) {
+      this.nextIndex = this.routeFollower.update(position.lat, position.lon);
     }
-    const next = stops[this.nextIndex];
-    const distance = MapView.distance(position, next);
+    
+    const distance = MapView.distance(position, stops[this.nextIndex]);
+
     const panel = $('#next-stop');
-    panel.innerHTML = distance < ARRIVED_METRES
+    const next = stops[this.nextIndex];
+    panel.innerHTML = distance < ARRIVED_METERS
       ? `<b>Je bent bij stop ${this.nextIndex + 1}:</b> <a href="/pin.html?id=${next.id}">${esc(next.title)}</a>`
       : `<b>Volgende stop ${this.nextIndex + 1}:</b> ${esc(next.title)} – nog ${formatDistance(distance)}`;
     panel.classList.remove('w3-hide');

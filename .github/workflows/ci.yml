@@ -9,6 +9,17 @@ permissions:
   contents: read
 
 jobs:
+  rust-validation:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests
+        run: cargo test --workspace
+        run: wasmp-pack test --node geo-wasm
+
   test:
     runs-on: ubuntu-latest
     services:
