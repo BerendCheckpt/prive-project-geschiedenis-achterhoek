@@ -8,6 +8,5 @@ pub use distance::{
 };
 
 pub use route_follower::FollowerWasmWrapper;
-
 pub use gpx::route_gpx;
 

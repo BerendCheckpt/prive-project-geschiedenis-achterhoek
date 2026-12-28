@@ -10,10 +10,10 @@ pub enum TravelMode {
 
 impl TravelMode {
     /* (ITERATOR)
-    * Hiermee kunnen wij door de manieren van reizen heen lopen.
-    * Dit is handiger om de opties voor het reizen op te halen.
-    * Verder is dit ook handig voor bijvoorbeeld het testen van de verschillende travel modes.
-    */
+     * Hiermee kunnen wij door de manieren van reizen heen lopen.
+     * Dit is handiger om de opties voor het reizen op te halen.
+     * Verder is dit ook handig voor bijvoorbeeld het testen van de verschillende travel modes.
+     */
     pub const ALL: [TravelMode; 4] = [
         Self::Benenwagen,
         Self::Cycling,

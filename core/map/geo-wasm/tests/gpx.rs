@@ -1,11 +1,11 @@
 /*
-* Ik heur ow al nøhlen: "Kearl, woarumme heb i-j disn test hier op stal 'ezet?"
-* De reden waarom deze test hier staat is omdat dit integratie tests zijn.
-* In deze context gaat het om de integratie van rust, WebAssembly en JavaScript.
-* Daarom zijn er ook objecten zoals "Js<Object>."
-* Dit zit ook in een aparte test folder zodat Rust dit bestand kan testen met de wasm-pack test en wasm-bindgen-test motor.
-* Motor? Joa, met wasm-bindgen-test kunt wi-j oerendhard alle bochte oefenen.
-*/
+ * Ik heur ow al nøhlen: "Kearl, woarumme heb i-j disn test hier op stal 'ezet?"
+ * De reden waarom deze test hier staat is omdat dit integratie tests zijn.
+ * In deze context gaat het om de integratie van rust, WebAssembly en JavaScript.
+ * Daarom zijn er ook objecten zoals "Js<Object>."
+ * Dit zit ook in een aparte test folder zodat Rust dit bestand kan testen met de wasm-pack test en wasm-bindgen-test motor.
+ * Motor? Joa, met wasm-bindgen-test kunt wi-j oerendhard alle bochte oefenen.
+ */
 
 #![cfg(target_arch = "wasm32")]
 use geo_wasm::route_gpx;
@@ -24,7 +24,7 @@ fn message(err: JsError) -> String {
 #[wasm_bindgen_test]
 fn javascript_objects_parse_to_xml() {
     let route = js(r#"{"id": 7, "name": "Langs de Oude IJssel", "summary": "Loop een hitorische route langs de Oude IJssel!"}"#);
-    let stops = js(r#"[{"pin_id": 31, "title": "Kasteel", "lat": 52, "lon": 6.5}]"#);
+    let stops = js(r#"[{"pin_id": 31, "title": "Kasteel", "summary": "Een kasteel", "lat": 52, "lon": 6.5}]"#);
     let gpx = route_gpx(route, stops, "https://example.test").unwrap();
 
 

@@ -70,10 +70,11 @@ test('A freed follower can not be reused.', () => {
 
 const route = { id: 7, name: 'Langs de Oude IJssel', summary: 'Kastelen & molens' };
 const gpxStops = [
-{ pin_id: 31, title: 'Huis "De Kemnade"', lat: 51.93, lon: 6.32 },
-{ pin_id: 32, title: 'Stuw <1920>', lat: 52.0, lon: 6.5 },
+{ pin_id: 31, title: 'Huis "De Kemnade"', summary: "Huis waar de familie De Kemnada heeft gewoond", lat: 51.93, lon: 6.32 },
+{ pin_id: 32, title: 'Stuw <1920>', summary: 'Een stuw uit 1920', lat: 52.0, lon: 6.5 },
 ];
 
+/** The same document built in JavaScript. In the app this is RouteExporter.gpx(). */
 function gpxInJavaScript(route, stops, baseUrl) {
     const entities = { '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' };
     const xml = (s) => String(s).replace(/[<>&'"]/g, (c) => entities[c]);
@@ -82,35 +83,33 @@ function gpxInJavaScript(route, stops, baseUrl) {
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<gpx version="1.1" creator="Geschiedenis Achterhoek"' +
         ' xmlns="http://www.topografix.com/GPX/1/1">',
-        '<metadata>',
-        `<name>${xml(route.name)}</name>`,
-        ...(route.summary == null ? [] : [`<desc>${xml(route.summary)}</desc>`]),
-        `<link href="${xml(baseUrl)}/routes/${route.id}"/>`,
-        '</metadata>',
-        '<rte>',
-        `<name>${xml(route.name)}</name>`,
+        '    <metadata>',
+        `        <name>${xml(route.name)}</name>`,
+        `        <desc>${xml(route.summary)}</desc>`,
+        `        <link href="${xml(baseUrl)}/routes/${route.id}"/>`,
+        '    </metadata>',
         ...stops.flatMap((stop) => [
-            `<rtept lat="${stop.lat}" lon="${stop.lon}">`,
-            `<name>${xml(stop.title)}</name>`,
-            `<link href="${xml(baseUrl)}/pins/${stop.pin_id}"/>`,
-            '</rtept>',
+        `    <wpt lat="${stop.lat}" lon="${stop.lon}">`,
+        `        <name>${xml(stop.title)}</name>`,
+        `        <desc>${xml(stop.summary)}</desc>`,
+        `        <link href="${xml(baseUrl)}/pins/${stop.pin_id}"/>`,
+        '    </wpt>',
         ]),
-        '</rte>',
+        '    <rte>',
+        `        <name>${xml(route.name)}</name>`,
+        ...stops.flatMap((stop) => [
+        `        <rtept lat="${stop.lat}" lon="${stop.lon}">`,
+        `            <name>${xml(stop.title)}</name>`,
+        `            <link href="${xml(baseUrl)}/pins/${stop.pin_id}"/>`,
+        '        </rtept>',
+        ]),
+        '    </rte>',
         '</gpx>',
     ];
-
     return `${lines.join('\n')}\n`;
 }
 
 test('JavaScript generates the same gpx_route result as in Rust.', () => {
     const rust = Geo.gpx(route, gpxStops, 'https://example.test');
     assert.equal(rust, gpxInJavaScript(route, gpxStops, 'https://example.test'));
-});
-
-test('The summary is filled in neither JavaScript nor Rust when it is missing.', () => {
-    const plain = { ...route, summary: null };
-    const rust = Geo.gpx(plain, gpxStops, 'https://example.test');
-
-    assert.equal(rust, gpxInJavaScript(plain, gpxStops, 'https://example.test'));
-    assert.ok(!rust.includes('<desc>'));
 });

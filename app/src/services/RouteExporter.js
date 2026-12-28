@@ -6,7 +6,7 @@ const coord = (p) => `${Number(p.lat).toFixed(6)},${Number(p.lon).toFixed(6)}`;
 
 const APPLE_FLAGS = { walking: 'w', bicycling: 'c', driving: 'd' };
 
-import { readFile } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { Geo } from '../../public/js/core/Geo.js';
 
 await Geo.load(await readFile(new URL("../../public/wasm/geo/geo_wasm_bg.wasm", import.meta.url)));

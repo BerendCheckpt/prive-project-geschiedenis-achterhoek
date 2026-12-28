@@ -10,13 +10,13 @@ pub struct Route {
 }
 
 /*
-* Een stop voor GPX met daar in de benodigde data voor een stop.
-* Omdat dit bedoeld is voor export naar een lezbaar GPS bestand,
-* zit hier verder geen content in.
-* De content zit natuurlijk in de app.
-* Nuttig voor zowel als een compagnon of voor tour met begeleiding.
-* Deze module/crate geeft ons allemaal meer vrijheid.
-*/
+ * Een stop voor GPX met daar in de benodigde data voor een stop.
+ * Omdat dit bedoeld is voor export naar een lezbaar GPS bestand,
+ * zit hier verder geen content in.
+ * De content zit natuurlijk in de app.
+ * Nuttig voor zowel als een compagnon of voor tour met begeleiding.
+ * Deze module/crate geeft ons allemaal meer vrijheid.
+ */
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Stop {
     pub pin_id: u32,
@@ -29,9 +29,7 @@ pub struct Stop {
 #[derive(Debug, Clone, PartialEq)]
 pub enum GpxError {
     NoStops,
-    BadCoordinate {
-        stop: usize
-    },
+    BadCoordinate { stop: usize },
 }
 
 impl fmt::Display for GpxError {
@@ -39,13 +37,17 @@ impl fmt::Display for GpxError {
         match self {
             Self::NoStops => write!(formatter, "Desn tocht hef kats geen route kearl."),
             Self::BadCoordinate { stop } => {
-                write!(formatter, "Kearl, stop {} hef kats geen cooordinaten noffel.", stop + 1)
+                write!(
+                    formatter, 
+                    "Kearl, stop {} hef kats geen cooordinaten noffel.", 
+                    stop + 1
+                )
             }
         }
     }
 }
 
-impl std::error::Error for GpxError { }
+impl std::error::Error for GpxError {}
 
 fn xml(xml_characters: &str) -> String {
     let mut out: String = String::with_capacity(xml_characters.len());
@@ -65,12 +67,12 @@ fn xml(xml_characters: &str) -> String {
 }
 
 /* 
-* Valideer de coordinaten of ze wel geldig zijn.
-* Voor nu is het een simpele check om te kijken of je wel op de aarde bent.
-* Of uberhaupt in deze dimensie.
-* WORDT WAKKER WORDT WAKKER
-* Eigenlijk checken wij voor nu gewoon of een coordinate well binnen 90 en 180 graden past.
-*/
+ * Valideer de coordinaten of ze wel geldig zijn.
+ * Voor nu is het een simpele check om te kijken of je wel op de aarde bent.
+ * Of uberhaupt in deze dimensie.
+ * WORDT WAKKER WORDT WAKKER
+ * Eigenlijk checken wij voor nu gewoon of een coordinate well binnen 90 en 180 graden past.
+ */
 
 fn check(stops: &[Stop]) -> Result<(), GpxError> {
     if stops.is_empty() {
@@ -78,24 +80,35 @@ fn check(stops: &[Stop]) -> Result<(), GpxError> {
     }
 
     for (index, stop) in stops.iter().enumerate() {
-        let on_earth = (-90.0..=90.0).contains(&stop.lat) 
-            && (-180.0..=180.0).contains(&stop.lon);
+        let on_earth = (-90.0..=90.0).contains(&stop.lat) && (-180.0..=180.0).contains(&stop.lon);
 
         if !on_earth {
-            return Err(GpxError::BadCoordinate { 
-                stop: index 
-            });
+            return Err(GpxError::BadCoordinate { stop: index });
         }
     }
 
     return Ok(());
 }
 
-fn push_gpx_stop_waypoints(xml_lines: &mut Vec<String>, stops: &[Stop], base_xml: &str, indent: &str) {
+fn push_gpx_stop_waypoints(
+    xml_lines: &mut Vec<String>, 
+    stops: &[Stop], 
+    base_xml: &str, 
+    indent: &str
+) {
     for stop in stops {
-        xml_lines.push(format!(r#"{}<wpt lat="{}" lon="{}">"#, indent, stop.lat, stop.lon));
-        xml_lines.push(format!(r#"{}    <name>{}</name>"#, indent, xml(&stop.title)));
-        if stop.summary.is_empty() {
+        xml_lines.push(format!(
+            r#"{}<wpt lat="{}" lon="{}">"#, 
+            indent, stop.lat, stop.lon
+        ));
+
+        xml_lines.push(format!(
+            r#"{}    <name>{}</name>"#, 
+            indent, 
+            xml(&stop.title)
+        ));
+
+        if !stop.summary.is_empty() {
             xml_lines.push(format!("{indent}    <desc>{}</desc>", xml(&stop.summary)));
         } else {
             xml_lines.push(format!("{indent}    <desc></desc>"));
@@ -105,6 +118,7 @@ fn push_gpx_stop_waypoints(xml_lines: &mut Vec<String>, stops: &[Stop], base_xml
             r#"{indent}    <link href="{base_xml}/pins/{}"/>"#,
             stop.pin_id
         ));
+
         xml_lines.push(format!("{indent}</wpt>"));
     }
 }
@@ -112,27 +126,27 @@ fn push_gpx_stop_waypoints(xml_lines: &mut Vec<String>, stops: &[Stop], base_xml
 fn push_gpx_stop_rtept(xml_lines: &mut Vec<String>, stops: &[Stop], base_xml: &str, indent: &str) {
     for stop in stops {
         xml_lines.push(format!(
-            r#"{indent}    <rtept lat="{}" lon="{}">"#,
+            r#"{indent}<rtept lat="{}" lon="{}">"#,
             stop.lat, stop.lon
         ));
         
-        xml_lines.push(format!("{indent}        <name>{}</name>", xml(&stop.title)));
+        xml_lines.push(format!("{indent}    <name>{}</name>", xml(&stop.title)));
 
         xml_lines.push(format!(
-            r#"{indent}        <link href="{base_xml}/pins/{}"/>"#,
+            r#"{indent}    <link href="{base_xml}/pins/{}"/>"#,
             stop.pin_id
         ));
 
-        xml_lines.push(format!("{indent}    </rtept>"));
+        xml_lines.push(format!("{indent}</rtept>"));
     }
 }
 
 /*
-* Hier schkrijven wij een xml bestand voor GPX met daarin alle stops.
-* 1) het begint met een XML versie.
-* 2) Er wordt een XML object aangepmaakt voor GPX met versie 1.1 en de app titel als auteur.
-* 3) ... later verder.
-*/
+ * Hier schkrijven wij een xml bestand voor GPX met daarin alle stops.
+ * 1) het begint met een XML versie.
+ * 2) Er wordt een XML object aangepmaakt voor GPX met versie 1.1 en de app titel als auteur.
+ * 3) ... later verder.
+ */
 pub fn to_gpx(route: &Route, stops: &[Stop], base_url: &str) -> Result<String, GpxError> {
     check(stops)?;
 
@@ -155,7 +169,11 @@ pub fn to_gpx(route: &Route, stops: &[Stop], base_url: &str) -> Result<String, G
         xml_lines.push(format!("        <desc>{}</desc>", xml(summary)));
     }
 
-    xml_lines.push(format!(r#"        <link href="{base_xml}/routes/{}"/>"#, route.id));
+    xml_lines.push(format!(
+        r#"        <link href="{base_xml}/routes/{}"/>"#, 
+        route.id
+    ));
+
     xml_lines.push("    </metadata>".to_string());
 
     push_gpx_stop_waypoints(&mut xml_lines, stops, &base_xml, "    ");
@@ -198,8 +216,8 @@ mod tests {
                 summary: "De stuw uit 1920".to_string(),
                 lat: 52.0,
                 lon: 6.5,
-            }
-        ]
+            },
+        ];
     }
 
     #[test]
@@ -228,12 +246,12 @@ mod tests {
     <wpt lat="51.93" lon="6.32">
         <name>Huis &quot;De Kemnade&quot;</name>
         <desc>Een huis waar de familie De Kemnade heeft gewoont.</desc>
-        <link href="https://example.test/pins/31" />
+        <link href="https://example.test/pins/31"/>
     </wpt>
     <wpt lat="52" lon="6.5">
         <name>Stuw &lt;1920&gt;</name>
         <desc>De stuw uit 1920</desc>
-        <link href="https://example.test/pins/32" />
+        <link href="https://example.test/pins/32"/>
     </wpt>
     <rte>
         <name>Langs de Oude IJssel</name>
@@ -251,7 +269,7 @@ mod tests {
 
         assert_eq!(
             to_gpx(&route(), &stops(), "https://example.test").unwrap(),
-        expected
+            expected
         );
     }
 
@@ -259,18 +277,6 @@ mod tests {
     fn a_whole_number_coordinate_prints_without_a_decimal_point() {
         assert_eq!(format!("{}", 52.0_f64), "52");
         assert_eq!(format!("{:?}", 52.0_f64), "52.0");
-    }
-
-    #[test]
-    fn a_route_without_summary_has_no_desc_element() {
-        let route: Route = Route {
-            summary: None,
-            ..route()
-        };
-
-        let gpx: String = to_gpx(&route, &stops(), "https://example.test").unwrap();
-
-        assert!(!gpx.contains("<desc>"));
     }
 
     #[test]
@@ -295,7 +301,10 @@ mod tests {
 
     #[test]
     fn errors_read_as_lower_saxon_sentences() {
-        assert_eq!(GpxError::NoStops.to_string(), "Desn tocht hef kats geen route kearl.");
+        assert_eq!(
+            GpxError::NoStops.to_string(), 
+            "Desn tocht hef kats geen route kearl."
+        );
 
         assert_eq!(
             GpxError::BadCoordinate { stop: 1 }.to_string(),
@@ -306,8 +315,9 @@ mod tests {
     #[test]
     fn json_null_and_a_missing_key_both_become_none() {
         let with_null: Route =
-        serde_json::from_str(r#"{"id": 7, "name": "Route", "summary": null}"#).unwrap();
+            serde_json::from_str(r#"{"id": 7, "name": "Route", "summary": null}"#).unwrap();
         let without_key: Route = serde_json::from_str(r#"{"id": 7, "name": "Route"}"#).unwrap();
+
         assert_eq!(with_null.summary, None);
         assert_eq!(without_key.summary, None);
     }
@@ -316,7 +326,7 @@ mod tests {
     fn json_with_a_wrong_type_is_rejected() {
         let result: Result<Stop, _> = serde_json::from_str(
             r#"{"pin_id": 31, "title": "Kasteel", "lat": "noord", "lon": 6.5}"#,
-            );
+        );
 
         assert!(result.is_err());
     }

@@ -2,7 +2,7 @@ import init, {
     distance_meters, 
     route_length_meters,
     RouteFollower,
-    route_gpx,
+    route_gpx
 } from "../../wasm/geo/geo_wasm.js";
 
 export class Geo {
