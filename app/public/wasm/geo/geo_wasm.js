@@ -12,15 +12,38 @@ export class RouteFollower {
         wasm.__wbg_routefollower_free(ptr, 0);
     }
     /**
+     * @param {number} index
+     * @param {number} lat
+     * @param {number} lon
+     * @returns {number | undefined}
+     */
+    distanceTo(index, lat, lon) {
+        const ret = wasm.routefollower_distanceTo(this.__wbg_ptr, index, lat, lon);
+        return ret[0] === 0 ? undefined : ret[1];
+    }
+    /**
      * @param {Float64Array | number[]} coords
      * @param {number} arrived_meters
+     * @param {string} travel_mode
      */
-    constructor(coords, arrived_meters) {
-        const val2 = +arrived_meters;
-        const ptr0 = passArrayF64ToWasm0(coords, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.routefollower_new(ptr0, len0, val2);
-        this.__wbg_ptr = ret;
+    constructor(coords, arrived_meters, travel_mode) {
+        const val3 = +arrived_meters;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArrayF64ToWasm0(coords, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(travel_mode, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+            throw e;
+        }
+        const ret = wasm.routefollower_new(ptr0, len0, val3, ptr1, len1);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        this.__wbg_ptr = ret[0];
         RouteFollowerFinalization.register(this, this.__wbg_ptr, this);
         return this;
     }
@@ -30,6 +53,40 @@ export class RouteFollower {
     get nextStopIndex() {
         const ret = wasm.routefollower_nextStopIndex(this.__wbg_ptr);
         return ret >>> 0;
+    }
+    /**
+     * @param {number} index
+     * @param {Float64Array | number[]} coords
+     */
+    setPathToNextStop(index, coords) {
+        const val2 = +index;
+        const ptr0 = passArrayF64ToWasm0(coords, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.routefollower_setPathToNextStop(this.__wbg_ptr, val2, ptr0, len0);
+    }
+    /**
+     * @param {number} lat
+     * @param {number} lon
+     * @returns {boolean}
+     */
+    start(lat, lon) {
+        const ret = wasm.routefollower_start(this.__wbg_ptr, lat, lon);
+        return ret !== 0;
+    }
+    /**
+     * @returns {string}
+     */
+    get travelMode() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.routefollower_travelMode(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
     }
     /**
      * @param {number} lat

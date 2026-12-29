@@ -157,6 +157,18 @@ describe('API', { skip: skipWithoutDb }, () => {
     await mapper.delete(`/api/routes/${route.id}`).expect(204);
   });
 
+  test('routes: travel mode is saved, kept when left out, and checked', async () => {
+    const { body: { route } } = await mapper.post('/api/routes').send({ title: 'Motorrondje' }).expect(201);
+    assert.equal(route.travel_mode, 'bicycling');
+    const save = (body) => mapper.put(`/api/routes/${route.id}`).send({ title: 'Motorrondje', ...body });
+    await save({ travel_mode: 'motorcycle' }).expect(200);
+    await save({ description: 'Zonder vervoerswijze' }).expect(200);
+    assert.equal((await ctx.anonymous().get(`/api/routes/${route.id}`).expect(200)).body.route.travel_mode, 'motorcycle');
+    await save({ travel_mode: 'raket' }).expect(400);
+    await save({ travel_mode: null }).expect(400);
+    await mapper.delete(`/api/routes/${route.id}`).expect(204);
+  });
+
   test('media upload, type check and cleanup', async () => {
     const { body: { pin } } = await mapper.post('/api/pins').send(samplePin({ title: 'Met foto' }));
     await otherMapper.post(`/api/pins/${pin.id}/media`).attach('files', PNG, { filename: 'a.png', contentType: 'image/png' }).expect(403);

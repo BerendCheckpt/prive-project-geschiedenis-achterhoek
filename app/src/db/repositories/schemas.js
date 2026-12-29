@@ -26,7 +26,7 @@ export const PIN_PERIODS = { table: 'pin_periods', columns: ['pin_id', 'period_i
 
 export const ROUTES = {
   table: 'routes',
-  columns: ['id', 'owner_id', 'title', 'description', 'published', 'created_at', 'updated_at'],
+  columns: ['id', 'owner_id', 'title', 'description', 'travel_mode', 'published', 'created_at', 'updated_at'],
 };
 
 export const ROUTE_PINS = { table: 'route_pins', columns: ['route_id', 'pin_id', 'position'], key: 'route_id' };

@@ -2,6 +2,7 @@
 import { api } from '../core/ApiClient.js';
 import { Layout } from '../core/Layout.js';
 import { $, $$, Notifier, esc, formValues, queryParam, years } from '../core/dom.js';
+import { Geo } from '../core/Geo.js';
 import { MapView } from '../components/MapView.js';
 
 class RouteEditPage {
@@ -9,6 +10,9 @@ class RouteEditPage {
     await Layout.init({ requireRole: 'mapper' });
     this.id = queryParam('id');
     this.form = $('#form');
+    this.mode = this.form.elements.travel_mode;
+    this.mode.innerHTML = Geo.travelModeOptions();
+    this.mode.value = 'bicycling';
     try {
       // published pins plus the mapper's own (possibly unpublished) ones
       const [published, own, route] = await Promise.all([
@@ -25,6 +29,7 @@ class RouteEditPage {
     this.map = new MapView('map', { cluster: false, popups: false });
     $('#search').addEventListener('input', (e) => w3.filterHTML('#available', 'li', e.target.value));
     this.form.addEventListener('submit', (e) => this.save(e));
+    this.mode.addEventListener('change', () => this.showPath());
     this.render();
   }
 
@@ -33,14 +38,17 @@ class RouteEditPage {
     this.form.elements.title.value = route.title;
     this.form.elements.description.value = route.description || '';
     this.form.elements.published.checked = route.published;
+    this.mode.value = route.travel_mode;
   }
 
   render() {
     const label = (p) => `<b>${esc(p.title)}</b><br><span class="w3-small w3-text-grey">${esc([years(p), p.place_name].filter(Boolean).join(' · '))}</span>`;
     const available = [...this.pins.values()].filter((p) => !this.stops.includes(p.id));
+    
     $('#available').innerHTML = available.map((p) => `<li class="w3-bar">
         <button type="button" class="w3-bar-item w3-button w3-theme-l3 w3-round w3-small w3-right" data-add="${p.id}" aria-label="Toevoegen">+</button>
         <div class="w3-bar-item" style="padding-left:0">${label(p)}</div></li>`).join('') || '<li class="w3-text-grey">Geen verhalen meer</li>';
+
     $('#stops').innerHTML = this.stops.map((id, i) => `<li class="w3-bar">
         <span class="w3-bar-item w3-tag w3-theme w3-round" style="margin:8px 8px 0 0">${i + 1}</span>
         <div class="w3-bar-item" style="padding-left:0;max-width:60%">${label(this.pins.get(id))}</div>
@@ -58,7 +66,11 @@ class RouteEditPage {
       this.render();
     }));
     w3.filterHTML('#available', 'li', $('#search').value);
-    this.map.showRoute(this.stops.map((id) => this.pins.get(id)));
+    this.showPath();
+  }
+
+  showPath() {
+    this.map.showRoute(this.stops.map((id) => this.pins.get(id)), { mode: this.mode.value });
   }
 
   async save(event) {

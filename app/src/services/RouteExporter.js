@@ -18,7 +18,7 @@ await Geo.load(await readFile(new URL("../../public/wasm/geo/geo_wasm_bg.wasm", 
  * split into consecutive legs.
  */
 export class RouteExporter {
-  static TRAVEL_MODES = ['walking', 'bicycling', 'driving'];
+  static TRAVEL_MODES = Object.keys(Geo.TRAVEL_MODES);
 
   constructor({ maxStopsPerLink = 10 } = {}) {
     this.maxStopsPerLink = maxStopsPerLink;
@@ -41,7 +41,7 @@ export class RouteExporter {
     if (stops.length < 2) return stops.map((p) => `https://www.google.com/maps/search/?api=1&query=${coord(p)}`);
     return this.legs(stops).map((leg) => {
       const params = new URLSearchParams({
-        api: '1', origin: coord(leg[0]), destination: coord(leg.at(-1)), travelmode: mode,
+        api: '1', origin: coord(leg[0]), destination: coord(leg.at(-1)), travelmode: Geo.TRAVEL_MODES[mode].exportAs,
       });
       if (leg.length > 2) params.set('waypoints', leg.slice(1, -1).map(coord).join('|'));
       return `https://www.google.com/maps/dir/?${params}`;
@@ -52,7 +52,7 @@ export class RouteExporter {
   appleMapsUrls(stops, mode = 'walking') {
     if (stops.length < 2) return stops.map((p) => `https://maps.apple.com/?ll=${coord(p)}&q=${encodeURIComponent(p.title ?? '')}`);
     return this.legs(stops).map((leg) =>
-      `https://maps.apple.com/?saddr=${coord(leg[0])}&daddr=${leg.slice(1).map(coord).join('+to:')}&dirflg=${APPLE_FLAGS[mode] ?? 'w'}`);
+      `https://maps.apple.com/?saddr=${coord(leg[0])}&daddr=${leg.slice(1).map(coord).join('+to:')}&dirflg=${APPLE_FLAGS[Geo.TRAVEL_MODES[mode].exportAs]}`);
   }
 
   /** GPX 1.1: a waypoint per stop plus a route through the stops in order. */

@@ -9,6 +9,46 @@ export class Geo {
     static #ready = null;
 
     /*
+    *   De vervoerswijzen: links de naam in JavaScript, de database en de API.
+    *   core: dezelfde vervoerswijze in de Rust core code (TravelMode).
+    *   router: het profiel van de router dat bij deze vervoerswijze hoort.
+    *   exportAs: de naam in Google Maps en Apple Kaarten, die kennen geen motor.
+    */
+    static TRAVEL_MODES = {
+        walking: { 
+            label: 'Lopen', 
+            core: 'Benenwagen', 
+            router: 'routed-foot/route/v1/foot', 
+            exportAs: 'walking' 
+        },
+        bicycling: { 
+            label: 'Fietsen', 
+            core: 'Cycling', 
+            router: 'routed-bike/route/v1/bike', 
+            exportAs: 'bicycling' 
+        },
+        motorcycle: { 
+            label: 'Motor', 
+            core: 'Motorcycle', 
+            router: 'routed-car/route/v1/car', 
+            exportAs: 'driving' 
+        },
+        driving: { 
+            label: 'Auto', 
+            core: 'Car', 
+            router: 'routed-car/route/v1/car', 
+            exportAs: 'driving' 
+        },
+    };
+
+    /* De keuzes voor een <select> met vervoerswijzen. */
+    static travelModeOptions() {
+        return Object.entries(Geo.TRAVEL_MODES)
+            .map(([mode, { label }]) => `<option value="${mode}">${label}</option>`)
+            .join('');
+    }
+
+    /*
     *   Normaal gesproken is de wasm parameter niet nodig.
     *   De wasm module wordt standaard gevoden via import.meta.url.
     *   Deze parameter wordt echter wel gebruikt voor tests.
@@ -18,8 +58,13 @@ export class Geo {
         return (Geo.#ready ??= init(source).then(() => Geo));
     }
 
-    static follow(stops, arrivedMeters = 40) {
-        return new RouteFollower(Geo.#flat(stops), arrivedMeters);
+    static follow(stops, mode, arrivedMeters = 40) {
+        return new RouteFollower(Geo.#flat(stops), arrivedMeters, Geo.TRAVEL_MODES[mode].core);
+    }
+
+    /* Geeft de follower het pad dat naar de stop met deze index leidt. */
+    static setPathToNextStop(follower, index, path) {
+        follower.setPathToNextStop(index, Geo.#flat(path));
     }
 
     static gpx(route, stops, baseUrl) {
@@ -37,10 +82,12 @@ export class Geo {
         return route_length_meters(Geo.#flat(stops));
     }
 
-    static #flat (stops) {
+    /* Punten zijn objecten met lat en lon, of [lon, lat] zoals in GeoJSON. */
+    static #flat (points) {
         return Float64Array.from(
-            stops.flatMap(stop => 
-                [Number(stop.lat), Number(stop.lon)]
+            points.flatMap(point => Array.isArray(point)
+                ? [Number(point[1]), Number(point[0])]
+                : [Number(point.lat), Number(point.lon)]
             )
         );
     }

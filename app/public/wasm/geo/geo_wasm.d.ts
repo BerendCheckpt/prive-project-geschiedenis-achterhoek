@@ -4,9 +4,13 @@
 export class RouteFollower {
     free(): void;
     [Symbol.dispose](): void;
-    constructor(coords: Float64Array | number[], arrived_meters: number);
+    distanceTo(index: number, lat: number, lon: number): number | undefined;
+    constructor(coords: Float64Array | number[], arrived_meters: number, travel_mode: string);
+    setPathToNextStop(index: number, coords: Float64Array | number[]): void;
+    start(lat: number, lon: number): boolean;
     update(lat: number, lon: number): number;
     readonly nextStopIndex: number;
+    readonly travelMode: string;
 }
 
 export function distance_meters(lat1: number, lon1: number, lat2: number, lon2: number): number;
@@ -23,8 +27,12 @@ export interface InitOutput {
     readonly distance_meters: (a: number, b: number, c: number, d: number) => number;
     readonly route_gpx: (a: any, b: any, c: number, d: number) => [number, number, number, number];
     readonly route_length_meters: (a: number, b: number) => number;
-    readonly routefollower_new: (a: number, b: number, c: number) => number;
+    readonly routefollower_distanceTo: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly routefollower_new: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly routefollower_nextStopIndex: (a: number) => number;
+    readonly routefollower_setPathToNextStop: (a: number, b: number, c: number, d: number) => void;
+    readonly routefollower_start: (a: number, b: number, c: number) => number;
+    readonly routefollower_travelMode: (a: number) => [number, number];
     readonly routefollower_update: (a: number, b: number, c: number) => number;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
