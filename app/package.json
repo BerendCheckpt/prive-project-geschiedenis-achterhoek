@@ -13,6 +13,7 @@
     "dev": "export $(grep '^#' .env -v | xargs) && node --watch server.js",
     "migrate": "node src/db/cli.js migrate",
     "seed": "node src/db/cli.js seed",
+    "lint": "eslint .",
     "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
     "test:coverage": "node --experimental-test-coverage --test-coverage-exclude=test/** --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info --test --test-concurrency=1 \"test/**/*.test.js\""
   },
@@ -26,6 +27,9 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
     "supertest": "^7.3.1"
   }
 }
