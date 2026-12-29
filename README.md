@@ -37,7 +37,10 @@ Anyone can register as User; an admin promotes accounts on *Beheer → Gebruiker
 - Overview pages for stories and routes; detail pages with media, map and the routes a story is part of.
 - Route page: numbered stops, path along the roads for the chosen travel mode (walking, cycling, motorcycle, car),
   "follow route" with live position and distance along that path, exports.
-- Management pages for stories (with uploads), routes (ordered stop picker), categories, periods, theme and users.
+- Management pages for stories (with uploads), routes, categories, periods, theme and users.
+- Route editor: ordering stories (pins/stops), place new stories (pins/stops) on the map, and draw traces for each path between two stops via the folowing modes:
+  automatic (OSM automatically calculates path), Snap (drawn path snaps to nearest actual path), free (trace stays as is), or trace recording with GPS while travelling the route. Custom lines are for one travel
+  mode or for all of them.
 - Theme: any W3.CSS colour theme (default `w3-theme-green`), chosen by a maintainer and applied site-wide via `/theme.css`.
 
 ## Development

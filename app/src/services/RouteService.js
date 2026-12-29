@@ -1,7 +1,8 @@
 import { canEdit } from '../auth/roles.js';
 import { badRequest, forbidden, notFound } from '../errors.js';
 import { PinCriteria } from '../db/repositories/PinCriteria.js';
-import { bool, ids, text } from '../validate.js';
+import { RouteTrace } from '../../public/js/core/RouteTrace.js';
+import { bool, ids, num, text } from '../validate.js';
 import { PinFilter } from './PinFilter.js';
 import { PinService } from './PinService.js';
 import { RouteExporter } from './RouteExporter.js';
@@ -16,6 +17,7 @@ export class RouteService {
   }
 
   static parseInput(body) {
+    const pinIds = ids(body.pinIds);
     return {
       route: {
         title: text(body.title, 'Titel', { required: true, max: 200 }),
@@ -24,8 +26,30 @@ export class RouteService {
         travel_mode: body.travel_mode === undefined ? undefined : RouteService.parseTravelMode(body.travel_mode),
         published: bool(body.published, true),
       },
-      pinIds: ids(body.pinIds),
+      pinIds,
+      traces: body.traces === undefined ? undefined : RouteService.parseTraces(body.traces, pinIds),
     };
+  }
+
+  /** Trace parts per trace mode, without those between stops that no longer follow each other. */
+  static parseTraces(traces, pinIds) {
+    const invalid = () => badRequest('Ongeldige trace');
+    if (traces === null || typeof traces !== 'object' || Array.isArray(traces)) throw invalid();
+    return Object.entries(traces).map(([mode, traceParts]) => {
+      if (!RouteTrace.MODES.includes(mode) || !Array.isArray(traceParts)) throw invalid();
+      const parsed = traceParts.map((part) => {
+        if (!RouteTrace.LINES.includes(part?.line) || !Array.isArray(part.path) || part.path.length < 2) throw invalid();
+        const path = part.path.map((point) => {
+          if (!Array.isArray(point)) throw invalid();
+          return [
+            num(point[0], 'Lengtegraad', { required: true, min: -180, max: 180 }),
+            num(point[1], 'Breedtegraad', { required: true, min: -90, max: 90 }),
+          ];
+        });
+        return { from: part.from, to: part.to, line: part.line, path };
+      });
+      return { mode, traceParts: RouteTrace.neighbours(parsed, pinIds) };
+    });
   }
 
   static parseTravelMode(mode) {
@@ -49,7 +73,10 @@ export class RouteService {
     const editable = route && canEdit(user, route);
     if (!route || (!route.published && !editable)) throw notFound(NOT_FOUND);
     const stops = await this.repos.routes.stops(id, { publishedOnly: !editable });
-    return { ...route, stops, can_edit: !!editable };
+    const traces = await this.repos.routeTraces.findAll({ route_id: id });
+    // only between the stops this user sees: a line to a draft would give away where it is
+    const visible = (traceParts) => RouteTrace.neighbours(traceParts, stops.map((s) => s.id));
+    return { ...route, stops, traces: Object.fromEntries(traces.map((t) => [t.mode, visible(t.trace_parts)])), can_edit: !!editable };
   }
 
   async findEditable(id, user) {
@@ -68,22 +95,24 @@ export class RouteService {
   }
 
   async create(body, user) {
-    const { route, pinIds } = RouteService.parseInput(body);
+    const { route, pinIds, traces } = RouteService.parseInput(body);
     await this.assertUsablePins(pinIds, user);
     return this.repos.transaction(async (r) => {
       const created = await r.routes.insert({ ...route, owner_id: user.id });
       await RouteService.saveStops(r, created.id, pinIds);
+      await RouteService.saveTraces(r, created.id, traces);
       return created;
     });
   }
 
   async update(id, body, user) {
     await this.findEditable(id, user);
-    const { route, pinIds } = RouteService.parseInput(body);
+    const { route, pinIds, traces } = RouteService.parseInput(body);
     await this.assertUsablePins(pinIds, user);
     return this.repos.transaction(async (r) => {
       const updated = await r.routes.updateById(id, { ...route, updated_at: new Date() });
       await RouteService.saveStops(r, id, pinIds);
+      await RouteService.saveTraces(r, id, traces);
       return updated;
     });
   }
@@ -110,5 +139,15 @@ export class RouteService {
   static async saveStops(r, routeId, pinIds) {
     await r.routePins.delete({ route_id: routeId });
     await r.routePins.insertMany(pinIds.map((pin_id, position) => ({ route_id: routeId, pin_id, position })));
+  }
+
+  /** Replaces all traces of a route; undefined leaves them as they are. */
+  static async saveTraces(r, routeId, traces) {
+    if (!traces) return;
+    await r.routeTraces.delete({ route_id: routeId });
+    // stringified, because pg turns a JavaScript array into a PostgreSQL array instead of jsonb
+    await r.routeTraces.insertMany(traces
+      .filter(({ traceParts }) => traceParts.length)
+      .map(({ mode, traceParts }) => ({ route_id: routeId, mode, trace_parts: JSON.stringify(traceParts) })));
   }
 }

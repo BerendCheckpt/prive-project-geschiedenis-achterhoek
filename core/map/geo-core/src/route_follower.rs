@@ -61,12 +61,12 @@ impl RouteFollower {
             return None;
         }
 
-        let later_legs: f64 = self.paths[self.next + 1..=index]
+        let later_trace_parts: f64 = self.paths[self.next + 1..=index]
             .iter()
-            .map(|leg: &Vec<Point>| route_length(leg))
+            .map(|trace_part: &Vec<Point>| route_length(trace_part))
             .sum();
 
-        return Some(path_remainder(&self.paths[self.next], position) + later_legs);
+        return Some(path_remainder(&self.paths[self.next], position) + later_trace_parts);
     }
 
     pub fn next_stop(&self) -> Option<Point> {
@@ -216,11 +216,11 @@ mod tests {
     fn distance_to_a_later_stop_adds_the_path_distnace_in_between() {
         let mut follower: RouteFollower = route_follower();
         let position: Point = Point::new(51.999, 6.0);
-        let last_leg: Vec<Point> = vec![Point::new(52.001, 6.0), Point::new(52.001, 6.01), Point::new(52.002, 6.0)];
-        let expected: f64 = position.distance_to(&Point::new(52.001, 6.0)) + route_length(&last_leg);
+        let last_trace_part: Vec<Point> = vec![Point::new(52.001, 6.0), Point::new(52.001, 6.01), Point::new(52.002, 6.0)];
+        let expected: f64 = position.distance_to(&Point::new(52.001, 6.0)) + route_length(&last_trace_part);
 
         follower.start(position);
-        follower.set_path_to_next_index(2, last_leg);
+        follower.set_path_to_next_index(2, last_trace_part);
 
         assert_close(follower.distance_to(2, position), expected);
     }

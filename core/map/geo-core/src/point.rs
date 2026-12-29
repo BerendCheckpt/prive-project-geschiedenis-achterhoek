@@ -34,7 +34,7 @@ pub fn route_length(stops: &[Point]) -> f64 {
     return stops
         .windows(2)
         .map(|pair: &[Point]| pair[0].distance_to(&pair[1]))
-        .fold(0.0, |total: f64, leg: f64| total + leg);
+        .fold(0.0, |total: f64, distance: f64| total + distance);
 }
 
 #[cfg(test)]

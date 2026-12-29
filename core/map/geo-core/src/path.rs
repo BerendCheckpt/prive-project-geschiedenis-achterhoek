@@ -31,6 +31,27 @@ pub fn path_remainder(path: &[Point], position: Point) -> f64 {
 }
 
 /*
+ * Een opname met GPS heeft veel meer punten dan nodig, vooral als iemand stilstaat.
+ * Elk punt dat te dicht bij het vorige punt ligt valt weg. Het begin en het einde blijven altijd staan.
+ */
+pub fn thin_path(path: &[Point], min_meters: f64) -> Vec<Point> {
+    let mut thinned: Vec<Point> = Vec::new();
+
+    for (index, point) in path.iter().enumerate() {
+        let is_end: bool = index + 1 == path.len();
+        let far_enough: bool = thinned
+            .last()
+            .is_none_or(|last: &Point| last.distance_to(point) >= min_meters);
+
+        if is_end || far_enough {
+            thinned.push(*point);
+        }
+    }
+
+    return thinned;
+}
+
+/*
  * Het punt op het lijnstuk dat het dichtst bij de positie ligt.
  * Een lijnstuk is hooguit een paar kilometer lang, dus rekenen wij alsof de aarde daar plat is.
  */
@@ -111,5 +132,28 @@ mod tests {
         let path: [Point; 3] = [CORNER[0], CORNER[0], CORNER[1]];
 
         assert_close(path_remainder(&path, CORNER[0]), CORNER[0].distance_to(&CORNER[1]));
+    }
+
+    #[test]
+    fn thin_path_drops_points_that_are_too_close() {
+        let start: Point = Point::new(52.0000, 6.0);
+        let one_meter_further: Point = Point::new(52.00001, 6.0);
+        let far_enough: Point = Point::new(52.0001, 6.0);
+        let end: Point = Point::new(52.0010, 6.0);
+
+        assert_eq!(
+            thin_path(&[start, one_meter_further, far_enough, end], 5.0),
+            vec![start, far_enough, end]
+        );
+    }
+
+    #[test]
+    fn thin_path_always_keeps_start_and_end() {
+        let start: Point = Point::new(52.0000, 6.0);
+        let end: Point = Point::new(52.00001, 6.0);
+
+        assert_eq!(thin_path(&[start, start, end], 5.0), vec![start, end]);
+        assert_eq!(thin_path(&[start], 5.0), vec![start]);
+        assert_eq!(thin_path(&[], 5.0), Vec::new());
     }
 }

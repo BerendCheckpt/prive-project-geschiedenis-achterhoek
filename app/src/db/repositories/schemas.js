@@ -31,6 +31,8 @@ export const ROUTES = {
 
 export const ROUTE_PINS = { table: 'route_pins', columns: ['route_id', 'pin_id', 'position'], key: 'route_id' };
 
+export const ROUTE_TRACES = { table: 'route_traces', columns: ['route_id', 'mode', 'trace_parts'], key: 'route_id' };
+
 export const FAVORITES = { table: 'favorites', columns: ['user_id', 'pin_id', 'created_at'], key: 'user_id' };
 
 export const SETTINGS = { table: 'settings', columns: ['key', 'value'], key: 'key' };

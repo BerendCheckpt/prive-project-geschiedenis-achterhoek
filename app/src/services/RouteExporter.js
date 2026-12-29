@@ -15,7 +15,7 @@ await Geo.load(await readFile(new URL("../../public/wasm/geo/geo_wasm_bg.wasm", 
 /**
  * Turns a route and its ordered stops into a GPX file or deep links for Google Maps and
  * Apple Maps. Map apps accept a limited number of stops per link, so long routes are
- * split into consecutive legs.
+ * split into consecutive parts.
  */
 export class RouteExporter {
   static TRAVEL_MODES = Object.keys(Geo.TRAVEL_MODES);
@@ -28,8 +28,8 @@ export class RouteExporter {
     await Geo.load();
   }
 
-  /** Legs of at most maxStopsPerLink stops; each leg starts where the previous one ended. */
-  legs(stops) {
+  /** Parts of at most maxStopsPerLink stops; each part starts where the previous one ended. */
+  routeParts(stops) {
     const size = this.maxStopsPerLink;
     if (stops.length <= size) return [stops];
     const result = [];
@@ -39,11 +39,11 @@ export class RouteExporter {
 
   googleMapsUrls(stops, mode = 'walking') {
     if (stops.length < 2) return stops.map((p) => `https://www.google.com/maps/search/?api=1&query=${coord(p)}`);
-    return this.legs(stops).map((leg) => {
+    return this.routeParts(stops).map((part) => {
       const params = new URLSearchParams({
-        api: '1', origin: coord(leg[0]), destination: coord(leg.at(-1)), travelmode: Geo.TRAVEL_MODES[mode].exportAs,
+        api: '1', origin: coord(part[0]), destination: coord(part.at(-1)), travelmode: Geo.TRAVEL_MODES[mode].exportAs,
       });
-      if (leg.length > 2) params.set('waypoints', leg.slice(1, -1).map(coord).join('|'));
+      if (part.length > 2) params.set('waypoints', part.slice(1, -1).map(coord).join('|'));
       return `https://www.google.com/maps/dir/?${params}`;
     });
   }
@@ -51,8 +51,8 @@ export class RouteExporter {
   /** saddr + daddr with "+to:" between extra stops (multi-stop needs iOS 16 or newer). */
   appleMapsUrls(stops, mode = 'walking') {
     if (stops.length < 2) return stops.map((p) => `https://maps.apple.com/?ll=${coord(p)}&q=${encodeURIComponent(p.title ?? '')}`);
-    return this.legs(stops).map((leg) =>
-      `https://maps.apple.com/?saddr=${coord(leg[0])}&daddr=${leg.slice(1).map(coord).join('+to:')}&dirflg=${APPLE_FLAGS[Geo.TRAVEL_MODES[mode].exportAs]}`);
+    return this.routeParts(stops).map((part) =>
+      `https://maps.apple.com/?saddr=${coord(part[0])}&daddr=${part.slice(1).map(coord).join('+to:')}&dirflg=${APPLE_FLAGS[Geo.TRAVEL_MODES[mode].exportAs]}`);
   }
 
   /** GPX 1.1: a waypoint per stop plus a route through the stops in order. */

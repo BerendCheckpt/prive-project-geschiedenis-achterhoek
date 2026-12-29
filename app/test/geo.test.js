@@ -40,8 +40,8 @@ test('Distances can be calculated with strings.', () => {
 });
 
 test('Route length adds up all the distances between consecutive stops.', () => {
-    const legs = haversine(stops[0], stops[1]) + haversine(stops[1], stops[2]);
-    assert.ok(Math.abs(Geo.routeLength(stops) - legs) < 1e-6);
+    const sum = haversine(stops[0], stops[1]) + haversine(stops[1], stops[2]);
+    assert.ok(Math.abs(Geo.routeLength(stops) - sum) < 1e-6);
 });
 
 test('A route with one stop or less has a lenght of 0.', () => {

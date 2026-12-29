@@ -2,7 +2,8 @@ import init, {
     distance_meters, 
     route_length_meters,
     RouteFollower,
-    route_gpx
+    route_gpx,
+    thin_path
 } from "../../wasm/geo/geo_wasm.js";
 
 export class Geo {
@@ -80,6 +81,16 @@ export class Geo {
 
     static routeLength (stops) {
         return route_length_meters(Geo.#flat(stops));
+    }
+
+    /* Laat de punten weg die minder dan minMeters van het vorige punt liggen. */
+    static thinPath(path, minMeters) {
+        const flat = thin_path(Geo.#flat(path), minMeters);
+        return Array.from({ length: flat.length / 2 }, (_, index) => [flat[2 * index + 1], flat[2 * index]]);
+    }
+
+    static toLonLat({ lat, lon }) {
+        return [Number(lon), Number(lat)];
     }
 
     /* Punten zijn objecten met lat en lon, of [lon, lat] zoals in GeoJSON. */
