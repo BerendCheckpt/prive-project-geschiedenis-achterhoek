@@ -5,7 +5,7 @@ use crate::Point;
  * Wij zoeken het punt op het pad dat het dichtst bij de positie ligt.
  * Het antwoord is de afstand naar dat punt, plus wat er daarna nog van het pad over is.
  */
-pub fn remaining_along(path: &[Point], position: Point) -> f64 {
+pub fn path_remainder(path: &[Point], position: Point) -> f64 {
     let Some(end) = path.last() else {
         return 0.0;
     };
@@ -68,13 +68,13 @@ mod tests {
     }
 
     #[test]
-    fn at_the_start_the_whole_path_remains() {
-        assert_close(remaining_along(&CORNER, CORNER[0]), route_length(&CORNER));
+    fn whole_path_remains_at_start() {
+        assert_close(path_remainder(&CORNER, CORNER[0]), route_length(&CORNER));
     }
 
     #[test]
-    fn at_the_end_nothing_remains() {
-        assert_close(remaining_along(&CORNER, CORNER[2]), 0.0);
+    fn nothing_remains_at_the_end_of_a_path() {
+        assert_close(path_remainder(&CORNER, CORNER[2]), 0.0);
     }
 
     #[test]
@@ -82,34 +82,34 @@ mod tests {
         let halfway: Point = Point::new(52.005, 6.000);
         let expected: f64 = halfway.distance_to(&CORNER[1]) + CORNER[1].distance_to(&CORNER[2]);
 
-        assert_close(remaining_along(&CORNER, halfway), expected);
+        assert_close(path_remainder(&CORNER, halfway), expected);
     }
 
     #[test]
     fn beside_the_path_the_way_back_to_it_counts() {
         let on_path: Point = Point::new(52.005, 6.000);
         let beside: Point = Point::new(52.005, 5.999);
-        let expected: f64 = beside.distance_to(&on_path) + remaining_along(&CORNER, on_path);
+        let expected: f64 = beside.distance_to(&on_path) + path_remainder(&CORNER, on_path);
 
-        assert_close(remaining_along(&CORNER, beside), expected);
+        assert_close(path_remainder(&CORNER, beside), expected);
     }
 
     #[test]
     fn a_path_of_one_point_is_a_straight_line() {
         let position: Point = Point::new(52.005, 6.000);
 
-        assert_eq!(remaining_along(&CORNER[..1], position), position.distance_to(&CORNER[0]));
+        assert_eq!(path_remainder(&CORNER[..1], position), position.distance_to(&CORNER[0]));
     }
 
     #[test]
     fn an_empty_path_has_nothing_left() {
-        assert_eq!(remaining_along(&[], CORNER[0]), 0.0);
+        assert_eq!(path_remainder(&[], CORNER[0]), 0.0);
     }
 
     #[test]
     fn a_repeated_point_does_not_break_the_calculation() {
         let path: [Point; 3] = [CORNER[0], CORNER[0], CORNER[1]];
 
-        assert_close(remaining_along(&path, CORNER[0]), CORNER[0].distance_to(&CORNER[1]));
+        assert_close(path_remainder(&path, CORNER[0]), CORNER[0].distance_to(&CORNER[1]));
     }
 }

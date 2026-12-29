@@ -63,7 +63,7 @@ class RoutePage {
   /** Gives the follower the path to each stop after the first one. */
   passLegs() {
     if (!this.routeFollower) return;
-    this.legs.forEach((leg, i) => Geo.setLeg(this.routeFollower, i + 1, leg));
+    this.legs.forEach((leg, i) => Geo.setPathToNextStop(this.routeFollower, i + 1, leg));
     if (this.position) this.updatePosition(this.position); // the distances have changed
   }
 
@@ -113,7 +113,7 @@ class RoutePage {
     if (!follower.start(position.lat, position.lon)) return;
     const { legs: [approach] } = await MapView.roadPath([position, this.route.stops[0]], this.mode);
     if (this.routeFollower !== follower) return; // stopped following in the meantime
-    Geo.setLeg(follower, 0, approach);
+    Geo.setPathToNextStop(follower, 0, approach);
     this.approach = this.map.drawPath(approach);
     this.updatePosition(this.position); // the distances have changed
   }

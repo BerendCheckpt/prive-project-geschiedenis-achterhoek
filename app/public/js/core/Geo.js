@@ -10,15 +10,35 @@ export class Geo {
 
     /*
     *   De vervoerswijzen: links de naam in JavaScript, de database en de API.
-    *   rust: dezelfde vervoerswijze in Rust (TravelMode).
+    *   core: dezelfde vervoerswijze in de Rust core code (TravelMode).
     *   router: het profiel van de router dat bij deze vervoerswijze hoort.
     *   exportAs: de naam in Google Maps en Apple Kaarten, die kennen geen motor.
     */
     static TRAVEL_MODES = {
-        walking: { label: 'Lopen', rust: 'Benenwagen', router: 'routed-foot/route/v1/foot', exportAs: 'walking' },
-        bicycling: { label: 'Fietsen', rust: 'Cycling', router: 'routed-bike/route/v1/bike', exportAs: 'bicycling' },
-        motorcycle: { label: 'Motor', rust: 'Motorcycle', router: 'routed-car/route/v1/car', exportAs: 'driving' },
-        driving: { label: 'Auto', rust: 'Car', router: 'routed-car/route/v1/car', exportAs: 'driving' },
+        walking: { 
+            label: 'Lopen', 
+            core: 'Benenwagen', 
+            router: 'routed-foot/route/v1/foot', 
+            exportAs: 'walking' 
+        },
+        bicycling: { 
+            label: 'Fietsen', 
+            core: 'Cycling', 
+            router: 'routed-bike/route/v1/bike', 
+            exportAs: 'bicycling' 
+        },
+        motorcycle: { 
+            label: 'Motor', 
+            core: 'Motorcycle', 
+            router: 'routed-car/route/v1/car', 
+            exportAs: 'driving' 
+        },
+        driving: { 
+            label: 'Auto', 
+            core: 'Car', 
+            router: 'routed-car/route/v1/car', 
+            exportAs: 'driving' 
+        },
     };
 
     /* De keuzes voor een <select> met vervoerswijzen. */
@@ -39,12 +59,12 @@ export class Geo {
     }
 
     static follow(stops, mode, arrivedMeters = 40) {
-        return new RouteFollower(Geo.#flat(stops), arrivedMeters, Geo.TRAVEL_MODES[mode].rust);
+        return new RouteFollower(Geo.#flat(stops), arrivedMeters, Geo.TRAVEL_MODES[mode].core);
     }
 
     /* Geeft de follower het pad dat naar de stop met deze index leidt. */
-    static setLeg(follower, index, path) {
-        follower.setLeg(index, Geo.#flat(path));
+    static setPathToNextStop(follower, index, path) {
+        follower.setPathToNextStop(index, Geo.#flat(path));
     }
 
     static gpx(route, stops, baseUrl) {

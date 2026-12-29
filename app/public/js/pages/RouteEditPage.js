@@ -44,9 +44,11 @@ class RouteEditPage {
   render() {
     const label = (p) => `<b>${esc(p.title)}</b><br><span class="w3-small w3-text-grey">${esc([years(p), p.place_name].filter(Boolean).join(' · '))}</span>`;
     const available = [...this.pins.values()].filter((p) => !this.stops.includes(p.id));
+    
     $('#available').innerHTML = available.map((p) => `<li class="w3-bar">
         <button type="button" class="w3-bar-item w3-button w3-theme-l3 w3-round w3-small w3-right" data-add="${p.id}" aria-label="Toevoegen">+</button>
         <div class="w3-bar-item" style="padding-left:0">${label(p)}</div></li>`).join('') || '<li class="w3-text-grey">Geen verhalen meer</li>';
+
     $('#stops').innerHTML = this.stops.map((id, i) => `<li class="w3-bar">
         <span class="w3-bar-item w3-tag w3-theme w3-round" style="margin:8px 8px 0 0">${i + 1}</span>
         <div class="w3-bar-item" style="padding-left:0;max-width:60%">${label(this.pins.get(id))}</div>

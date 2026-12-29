@@ -1,24 +1,24 @@
-use crate::{Point, TravelMode, remaining_along, route_length};
+use crate::{Point, TravelMode, path_remainder, route_length};
 
 #[derive(Debug, Clone)]
 pub struct RouteFollower {
     stops: Vec<Point>,
-    legs: Vec<Vec<Point>>, // legs[i] is het pad dat naar stops[i] leidt.
-    travel_mode: TravelMode, // Staat vast zolang de route gevolgd wordt, daarom is er geen setter.
+    paths: Vec<Vec<Point>>, // Paden die naar de stops toe leiden.
+    travel_mode: TravelMode,
     next: usize,
-    arrived_meters: f64, // Deze waarde bepaald hoe dichtbij iemand bij een pin moet zijn om erop te kliken.
+    arrived_meters: f64,
 }
 
 impl RouteFollower {
     // Zolang er geen pad bekend is, is elk stuk een rechte lijn vanaf de vorige stop.
     pub fn new(stops: Vec<Point>, arrived_meters: f64, travel_mode: TravelMode) -> Self {
-        let legs: Vec<Vec<Point>> = (0..stops.len())
+        let paths: Vec<Vec<Point>> = (0..stops.len())
             .map(|index: usize| stops[index.saturating_sub(1)..=index].to_vec())
             .collect();
 
         Self {
             stops,
-            legs,
+            paths,
             travel_mode,
             next: 0,
             arrived_meters
@@ -43,15 +43,15 @@ impl RouteFollower {
             return false;
         }
 
-        self.legs[0] = vec![position, first];
+        self.paths[0] = vec![position, first];
 
         return true;
     }
 
-    // Het pad dat naar de stop met deze index leidt, bijvoorbeeld van de router.
-    pub fn set_leg(&mut self, index: usize, path: Vec<Point>) {
-        if index < self.legs.len() && !path.is_empty() {
-            self.legs[index] = path;
+    // Zet het pad dat naar de stop van de volgende index toe leid.
+    pub fn set_path_to_next_index(&mut self, index: usize, path: Vec<Point>) {
+        if index < self.paths.len() && !path.is_empty() {
+            self.paths[index] = path;
         }
     }
 
@@ -61,12 +61,12 @@ impl RouteFollower {
             return None;
         }
 
-        let later_legs: f64 = self.legs[self.next + 1..=index]
+        let later_legs: f64 = self.paths[self.next + 1..=index]
             .iter()
             .map(|leg: &Vec<Point>| route_length(leg))
             .sum();
 
-        return Some(remaining_along(&self.legs[self.next], position) + later_legs);
+        return Some(path_remainder(&self.paths[self.next], position) + later_legs);
     }
 
     pub fn next_stop(&self) -> Option<Point> {
@@ -190,7 +190,7 @@ mod tests {
     }
 
     #[test]
-    fn a_start_at_the_first_stop_needs_no_path_to_it() {
+    fn a_start_at_the_first_stop_requires_no_path() {
         let mut follower: RouteFollower = route_follower();
         let position: Point = Point::new(52.0001, 6.0);
 
@@ -199,34 +199,34 @@ mod tests {
     }
 
     #[test]
-    fn distance_follows_the_path_instead_of_a_straight_line() {
+    fn distance_calculates_the_path_instead_of_a_straight_line() {
         let mut follower: RouteFollower = route_follower();
         let start: Point = Point::new(52.000, 6.0);
         let detour: Vec<Point> = vec![start, Point::new(52.000, 6.01), Point::new(52.001, 6.01), Point::new(52.001, 6.0)];
         let expected: f64 = route_length(&detour);
 
         follower.update(start);
-        follower.set_leg(1, detour);
+        follower.set_path_to_next_index(1, detour);
 
         assert_close(follower.distance_to(1, start), expected);
         assert!(expected > 10.0 * start.distance_to(&Point::new(52.001, 6.0)));
     }
 
     #[test]
-    fn distance_to_a_later_stop_adds_the_legs_in_between() {
+    fn distance_to_a_later_stop_adds_the_path_distnace_in_between() {
         let mut follower: RouteFollower = route_follower();
         let position: Point = Point::new(51.999, 6.0);
         let last_leg: Vec<Point> = vec![Point::new(52.001, 6.0), Point::new(52.001, 6.01), Point::new(52.002, 6.0)];
         let expected: f64 = position.distance_to(&Point::new(52.001, 6.0)) + route_length(&last_leg);
 
         follower.start(position);
-        follower.set_leg(2, last_leg);
+        follower.set_path_to_next_index(2, last_leg);
 
         assert_close(follower.distance_to(2, position), expected);
     }
 
     #[test]
-    fn without_a_path_the_distance_is_a_straight_line() {
+    fn a_straight_line_is_calculated_as_default_when_not_path_is_provided() {
         let follower: RouteFollower = route_follower();
         let position: Point = Point::new(51.999, 6.0);
 
@@ -234,7 +234,7 @@ mod tests {
     }
 
     #[test]
-    fn a_passed_stop_has_no_distance() {
+    fn distance_to_a_passed_stope_results_in_none() {
         let mut follower: RouteFollower = route_follower();
         let position: Point = Point::new(52.000, 6.0);
 
@@ -250,8 +250,8 @@ mod tests {
         let position: Point = Point::new(51.999, 6.0);
         let before: Option<f64> = follower.distance_to(2, position);
 
-        follower.set_leg(3, vec![position]);
-        follower.set_leg(1, Vec::new());
+        follower.set_path_to_next_index(3, vec![position]);
+        follower.set_path_to_next_index(1, Vec::new());
 
         assert_eq!(follower.distance_to(2, position), before);
     }

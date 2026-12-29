@@ -30,9 +30,9 @@ impl FollowerWasmWrapper {
         return self.inner.start(Point::new(lat, lon));
     }
 
-    #[wasm_bindgen(js_name = setLeg)]
-    pub fn set_leg(&mut self, index: usize, coords: &[f64]) {
-        self.inner.set_leg(index, to_points(coords));
+    #[wasm_bindgen(js_name = setPathToNextStop)]
+    pub fn set_path_to_next_index(&mut self, index: usize, coords: &[f64]) {
+        self.inner.set_path_to_next_index(index, to_points(coords));
     }
 
     // In JavaScript is het antwoord undefined als de stop al geweest is.

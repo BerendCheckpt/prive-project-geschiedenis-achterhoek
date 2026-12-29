@@ -6,7 +6,7 @@ export class RouteFollower {
     [Symbol.dispose](): void;
     distanceTo(index: number, lat: number, lon: number): number | undefined;
     constructor(coords: Float64Array | number[], arrived_meters: number, travel_mode: string);
-    setLeg(index: number, coords: Float64Array | number[]): void;
+    setPathToNextStop(index: number, coords: Float64Array | number[]): void;
     start(lat: number, lon: number): boolean;
     update(lat: number, lon: number): number;
     readonly nextStopIndex: number;
@@ -30,7 +30,7 @@ export interface InitOutput {
     readonly routefollower_distanceTo: (a: number, b: number, c: number, d: number) => [number, number];
     readonly routefollower_new: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly routefollower_nextStopIndex: (a: number) => number;
-    readonly routefollower_setLeg: (a: number, b: number, c: number, d: number) => void;
+    readonly routefollower_setPathToNextStop: (a: number, b: number, c: number, d: number) => void;
     readonly routefollower_start: (a: number, b: number, c: number) => number;
     readonly routefollower_travelMode: (a: number) => [number, number];
     readonly routefollower_update: (a: number, b: number, c: number) => number;
