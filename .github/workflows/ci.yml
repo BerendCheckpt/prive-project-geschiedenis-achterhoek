@@ -16,9 +16,12 @@ jobs:
         working-directory: core
     steps:
       - uses: actions/checkout@v4
-      - name: Tests
+      - name: Rust tests
         run: cargo test --workspace
-        run: wasmp-pack test --node geo-wasm
+      - name: Install wasm-pack
+        run: cargo install wasm-pack --version 0.15.2 --locked
+      - name: WebAssembly tests
+        run: wasm-pack test --node map/geo-wasm
 
   test:
     runs-on: ubuntu-latest
