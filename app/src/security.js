@@ -10,7 +10,8 @@ const CSP = [
   // OpenLayers sets inline styles on its controls and overlays
   "style-src 'self'",
   `img-src 'self' data: blob: ${TILE_HOSTS}`,
-  `connect-src 'self' ${TILE_HOSTS}`,
+  // routing.openstreetmap.de: path along the roads for MapView.showRoute
+  `connect-src 'self' https://routing.openstreetmap.de ${TILE_HOSTS}`,
   "media-src 'self' blob:",
   "frame-ancestors 'self'",
   "base-uri 'self'",
