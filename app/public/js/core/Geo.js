@@ -93,7 +93,6 @@ export class Geo {
         return [Number(lon), Number(lat)];
     }
 
-    /* Punten zijn objecten met lat en lon, of [lon, lat] zoals in GeoJSON. */
     static #flat (points) {
         return Float64Array.from(
             points.flatMap(point => Array.isArray(point)

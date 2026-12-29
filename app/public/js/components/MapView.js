@@ -8,11 +8,11 @@ const ROUTER_ATTRIBUTION = 'Route: <a href="https://routing.openstreetmap.de/abo
   + ' · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Kaart verbeteren</a>';
 
 /**
- * OpenLayers map on OpenStreetMap tiles with layers for pins, a route line and the
- * user's position. Colours are read from the active W3.CSS theme.
+ * OpenLayers kaart op basis van Open Street Map tiles.
+ * Hier zitten lagen in voor pins, routes en hun traces.
  */
 export class MapView {
-  /** Milliseconds between two requests: the router allows one per second. */
+  /** De routers van Open Street Map laten maar 1 verzoek per seconde toe. */
   static routerInterval = 1000;
   static #nextRequest = 0;
 
@@ -52,7 +52,7 @@ export class MapView {
     });
   }
 
-  /** Background colour of an element with the given W3 class. */
+  /** Kleuren van de thema worden toegepast op een element. */
   static themeColor(className) {
     const el = document.createElement('div');
     el.className = className;
@@ -67,7 +67,7 @@ export class MapView {
     return ol.proj.fromLonLat([Number(item.lon), Number(item.lat)]);
   }
 
-  /** @param {object[]} pins objects with id, lat, lon, title */
+  /** @param {object[]} pins objecten met id, lat, lon, title */
   setPins(pins, { fit = false, numbered = false } = {}) {
     this.numbered = numbered;
     this.pinSource.clear();
@@ -99,7 +99,6 @@ export class MapView {
     return this.styleCache.get(key);
   }
 
-  /** Called with the pin object when a single pin is clicked. Default: show a popup. */
   onPinClick(callback) {
     this.pinClickHandler = callback;
   }
@@ -122,8 +121,6 @@ export class MapView {
     if (this.pinClickHandler) this.pinClickHandler(pin);
     else this.showPopup(pin);
   }
-
-  // --- popup ---
 
   createPopup() {
     this.popupElement = document.createElement('div');

@@ -64,8 +64,6 @@ class RouteEditPage {
     window.addEventListener('beforeunload', (e) => { if (this.recorder) e.preventDefault(); });
   }
 
-  // --- the side panel ---
-
   render() {
     const stops = this.stopPins();
     const traceParts = this.trace.traceParts(this.traceMode.value, stops);
@@ -124,8 +122,6 @@ class RouteEditPage {
       </li>`;
   }
 
-  // --- stops ---
-
   stopPins() {
     return this.stops.map((id) => this.pins.get(id));
   }
@@ -154,14 +150,18 @@ class RouteEditPage {
     this.map.showRoute(stops, { mode: this.travelMode, traceParts: this.trace.traceParts(this.traceMode.value, stops), fit });
   }
 
-  /** The travel mode whose paths the lines follow; a trace for all modes uses the mode of the route. */
+  /** 
+   * Haal de trace voor een vervoerswijze op.
+   * ALL resulteert in generieke traces. 
+   */
   get travelMode() {
     return this.traceMode.value === RouteTrace.ALL ? this.mode.value : this.traceMode.value;
   }
 
-  // --- a new story on the map ---
-
-  /** While recording the story is placed where the mapper is, otherwise with a click on the map. */
+  /** 
+   * Als een trace wordt opgenomen dan plaatsen wij een pin bij de huidige positie van de gebruiker. 
+   * Standaard wordt een pin geplaatst op de plek waar iemand klikt
+   */
   placeStory(event) {
     event.preventDefault();
     if (this.recorder) {
@@ -189,8 +189,6 @@ class RouteEditPage {
     }
   }
 
-  // --- drawing a line ---
-
   changeLine(from, to, line) {
     this.stopDrawing();
     if (line === 'auto') this.trace.removeTracePart(this.traceMode.value, { from: from.id, to: to.id });
@@ -214,8 +212,6 @@ class RouteEditPage {
     this.drawing = null;
     this.map.disablePicking();
   }
-
-  // --- recording while travelling the route ---
 
   toggleRecording() {
     this.stopDrawing();
@@ -248,15 +244,12 @@ class RouteEditPage {
     $('#record-status').textContent = this.recorder ? status : '';
   }
 
-  /** The mapper is at this pin: the line recorded since the previous pin is done. */
   arriveAt(pin) {
     const tracePart = this.recorder.placePin(pin);
     if (tracePart) this.trace.setTracePart(this.traceMode.value, tracePart);
     this.showRecording();
     this.stopsChanged();
   }
-
-  // --- saving ---
 
   async save(event) {
     event.preventDefault();
