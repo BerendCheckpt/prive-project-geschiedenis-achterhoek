@@ -11,8 +11,9 @@ if (production && !process.env.SESSION_SECRET) {
 const config = {
   production,
   port: Number(process.env.PORT) || 3000,
-  // Without DATABASE_URL the pg client takes the user and password from PGUSER/PGPASSWORD.
-  databaseUrl: `postgres://${process.env.POSTGRES_USER}:${process.env.POSTGRES_PASSWORD}@localhost:5432/geschiedenis`,
+  // compose.yaml sets DATABASE_URL (host `db`); without it: the database on this machine, with the values from .env.
+  databaseUrl: process.env.DATABASE_URL
+    || `postgres://${process.env.POSTGRES_USER}:${process.env.POSTGRES_PASSWORD}@localhost:5432/geschiedenis`,
   sessionSecret: process.env.SESSION_SECRET || 'dev-only-session-secret',
   secureCookies: process.env.SECURE_COOKIES === 'true',
   mediaDir: path.resolve(process.env.MEDIA_DIR || path.join(appDir, '..', 'data', 'media')),

@@ -7,7 +7,8 @@ services:
       POSTGRES_USER: geschiedenis
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?zet POSTGRES_PASSWORD in .env}
     volumes:
-        -  db-data:/03ff2b02e832
+      # Postgres 18 and newer keep their data in a subfolder per version below this path (not in .../data)
+      - db-data:/var/lib/postgresql
     healthcheck:
           test: ["CMD-SHELL", "psql -h 127.0.0.1 -U geschiedenis -d geschiedenis -qAtc 'select 1'"]
           interval: 5s
