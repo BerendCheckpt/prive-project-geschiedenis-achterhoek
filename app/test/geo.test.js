@@ -3,7 +3,6 @@ import { readFile } from 'node:fs/promises';
 import { before, test } from 'node:test';
 
 import { Geo } from '../public/js/core/Geo.js';
-import { RouteExporter } from '../src/services/RouteExporter.js';
 
 before(async () => {
     const geoCoreWasm = await readFile(new URL('../public/wasm/geo/geo_wasm_bg.wasm', import.meta.url));
