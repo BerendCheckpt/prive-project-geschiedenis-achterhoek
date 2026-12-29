@@ -1,0 +1,16 @@
+[package]
+name = "media-wasm"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+media-core = { path = "../media-core" }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+wasm-bindgen = "0.2.130"
+
+[dev-dependencies]
+js-sys = "0.3"
+wasm-bindgen-test = "0.3"

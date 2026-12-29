@@ -144,8 +144,9 @@ fn push_gpx_stop_rtept(xml_lines: &mut Vec<String>, stops: &[Stop], base_xml: &s
 /*
  * Hier schkrijven wij een xml bestand voor GPX met daarin alle stops.
  * 1) het begint met een XML versie.
- * 2) Er wordt een XML object aangepmaakt voor GPX met versie 1.1 en de app titel als auteur.
- * 3) ... later verder.
+ * 2) Er wordt een XML object aangepmaakt voor GPX.
+ * 
+ * Eerlijk, zouden we dit in een lambda kunnen stoppen?
  */
 pub fn to_gpx(route: &Route, stops: &[Stop], base_url: &str) -> Result<String, GpxError> {
     check(stops)?;

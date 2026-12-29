@@ -1,0 +1,12 @@
+[package]
+name = "media-core"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+image_compressor = { version = "1.5.3", default-features = true }
+
