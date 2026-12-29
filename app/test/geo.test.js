@@ -87,7 +87,7 @@ test('A follower measures along the path, and not at all to a stop that was pass
     try {
         assert.equal(follower.start(52.0, 6.0), false);
         follower.update(52.0, 6.0);
-        Geo.setLeg(follower, 1, detour);
+        Geo.setPathToNextStop(follower, 1, detour);
 
         const length = Geo.routeLength(detour);
         assert.ok(length > 10 * Geo.distance(stops[0], stops[1]));
