@@ -21,6 +21,7 @@ export class Repositories {
     this.pinCategories = new Repository(db, schema.PIN_CATEGORIES);
     this.pinPeriods = new Repository(db, schema.PIN_PERIODS);
     this.routePins = new Repository(db, schema.ROUTE_PINS);
+    this.routeTraces = new Repository(db, schema.ROUTE_TRACES);
     this.favorites = new Repository(db, schema.FAVORITES);
     this.settings = new Repository(db, schema.SETTINGS);
   }

@@ -8,11 +8,11 @@ const ROUTER_ATTRIBUTION = 'Route: <a href="https://routing.openstreetmap.de/abo
   + ' · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Kaart verbeteren</a>';
 
 /**
- * OpenLayers map on OpenStreetMap tiles with layers for pins, a route line and the
- * user's position. Colours are read from the active W3.CSS theme.
+ * OpenLayers kaart op basis van Open Street Map tiles.
+ * Hier zitten lagen in voor pins, routes en hun traces.
  */
 export class MapView {
-  /** Milliseconds between two requests: the router allows one per second. */
+  /** De routers van Open Street Map laten maar 1 verzoek per seconde toe. */
   static routerInterval = 1000;
   static #nextRequest = 0;
 
@@ -27,6 +27,7 @@ export class MapView {
     this.routeSource = new ol.source.Vector({
       attributions: () => (this.routeSource.isEmpty() ? [] : [ROUTER_ATTRIBUTION]),
     });
+    this.draftSource = new ol.source.Vector();
     this.locationSource = new ol.source.Vector();
     this.numbered = false;
 
@@ -36,6 +37,7 @@ export class MapView {
       layers: [
         new ol.layer.Tile({ source: new ol.source.OSM() }),
         new ol.layer.Vector({ source: this.routeSource, style: () => this.routeStyle() }),
+        new ol.layer.Vector({ source: this.draftSource, style: () => this.draftStyle() }),
         new ol.layer.Vector({ source: pinLayerSource, style: (f) => this.pinStyle(f) }),
         new ol.layer.Vector({ source: this.locationSource }),
       ],
@@ -45,11 +47,12 @@ export class MapView {
     if (popups) this.createPopup();
     this.map.on('singleclick', (e) => this.handleClick(e));
     this.map.on('pointermove', (e) => {
-      this.map.getTargetElement().style.cursor = this.map.hasFeatureAtPixel(e.pixel) ? 'pointer' : '';
+      const cursor = this.map.hasFeatureAtPixel(e.pixel) ? 'pointer' : '';
+      this.map.getTargetElement().style.cursor = this.pickHandler ? 'crosshair' : cursor;
     });
   }
 
-  /** Background colour of an element with the given W3 class. */
+  /** Kleuren van de thema worden toegepast op een element. */
   static themeColor(className) {
     const el = document.createElement('div');
     el.className = className;
@@ -64,9 +67,7 @@ export class MapView {
     return ol.proj.fromLonLat([Number(item.lon), Number(item.lat)]);
   }
 
-  // --- pins ---
-
-  /** @param {object[]} pins objects with id, lat, lon, title */
+  /** @param {object[]} pins objecten met id, lat, lon, title */
   setPins(pins, { fit = false, numbered = false } = {}) {
     this.numbered = numbered;
     this.pinSource.clear();
@@ -98,7 +99,6 @@ export class MapView {
     return this.styleCache.get(key);
   }
 
-  /** Called with the pin object when a single pin is clicked. Default: show a popup. */
   onPinClick(callback) {
     this.pinClickHandler = callback;
   }
@@ -106,7 +106,6 @@ export class MapView {
   handleClick(event) {
     if (this.pickHandler) {
       const [lon, lat] = ol.proj.toLonLat(event.coordinate);
-      this.setMarker(lat, lon);
       this.pickHandler({ lat, lon });
       return;
     }
@@ -122,8 +121,6 @@ export class MapView {
     if (this.pinClickHandler) this.pinClickHandler(pin);
     else this.showPopup(pin);
   }
-
-  // --- popup ---
 
   createPopup() {
     this.popupElement = document.createElement('div');
@@ -143,27 +140,25 @@ export class MapView {
     this.popup?.setPosition(undefined);
   }
 
-  // --- routes ---
-
   /**
-   * Shows the stops at once; the line along the roads follows when the router has answered.
+   * Shows the stops at once; the line follows when the router has answered.
    * @param {object[]} stops
-   * @param {{ mode: string }} options mode: a key of Geo.TRAVEL_MODES
-   * @returns the answer of roadPath, or null when a newer call took over
+   * @param {{ mode: string, traceParts?: object[], fit?: boolean }}
+   * @returns the answer of routePath, or null when a newer call took over
    */
-  async showRoute(stops, { mode }) {
+  async showRoute(stops, { mode, traceParts, fit = true }) {
     this.routeRequest?.abort(); // the stops changed: ignore the answer for the previous ones
     this.routeRequest = new AbortController();
     const { signal } = this.routeRequest;
 
     this.routeSource.clear();
     this.setPins(stops, { numbered: true });
-    if (stops.length) this.fit(this.pinSource);
+    if (fit && stops.length) this.fit(this.pinSource);
 
-    const path = await MapView.roadPath(stops, mode, signal);
+    const route = await MapView.routePath(stops, { mode, traceParts }, signal);
     if (signal.aborted) return null;
-    if (path.legs.length) this.drawPath(path.legs.flat());
-    return path;
+    if (route.paths.length) this.drawPath(route.paths.flat());
+    return route;
   }
 
   /** Adds a line through [lon, lat] points to the map; removePath takes it away again. */
@@ -178,26 +173,48 @@ export class MapView {
   }
 
   /**
-   * The path along the roads for a travel mode, one leg of [lon, lat] points per pair of stops.
-   * A leg starts and ends at the stops themselves, also when those are not on the road.
-   * `straight` is true when the router is unavailable: the legs are then straight lines.
-   * @returns {Promise<{ legs: number[][][], straight: boolean }>}
+   * The route through all stops, one path of [lon, lat] points per pair of stops: that of the trace part
+   * where there is one, otherwise the automatic path. The router is only asked when a trace part is missing.
+   * `straight` is true when the router is unavailable: the automatic paths are then straight lines.
+   * @returns {Promise<{ paths: number[][][], straight: boolean }>}
+   */
+  static async routePath(stops, { mode, traceParts = [] }, signal) {
+    const missing = stops.slice(1).some((_, i) => !traceParts[i]);
+    const auto = missing ? await MapView.roadPath(stops, mode, signal) : { paths: [], straight: false };
+    return { paths: stops.slice(1).map((_, i) => traceParts[i]?.path ?? auto.paths[i]), straight: auto.straight };
+  }
+
+  /**
+   * The paths along the roads for a travel mode, one per pair of stops.
+   * A path starts and ends at the stops themselves, also when those are not on the road.
    */
   static async roadPath(stops, mode, signal) {
-    const points = stops.map((s) => [Number(s.lon), Number(s.lat)]);
-    const withStops = (paths) => paths.map((path, i) => [points[i], ...path, points[i + 1]]);
-    if (points.length < 2) return { legs: [], straight: false };
+    const points = stops.map(Geo.toLonLat);
+    if (points.length < 2) return { paths: [], straight: false };
+    const { paths, straight } = await MapView.#askRouter(points, mode, signal);
+    return { paths: paths.map((path, i) => [points[i], ...path, points[i + 1]]), straight };
+  }
+
+  /** One path along the roads from the first to the last point, past the points in between. */
+  static async snapPath(points, mode, signal) {
+    const lonLats = points.map(Geo.toLonLat);
+    const { paths, straight } = await MapView.#askRouter(lonLats, mode, signal);
+    return { path: [lonLats[0], ...paths.flat(), lonLats.at(-1)], straight };
+  }
+
+  /** The roads between each pair of points; empty and `straight` when the router is unavailable. */
+  static async #askRouter(points, mode, signal) {
     try {
       await MapView.#routerTurn(signal);
       const url = `${ROUTER}/${Geo.TRAVEL_MODES[mode].router}/${points.join(';')}?overview=false&steps=true&geometries=geojson`;
       const response = await fetch(url, { signal });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const { routes } = await response.json();
-      const paths = routes[0].legs.map((leg) => leg.steps.flatMap((step) => step.geometry.coordinates));
-      return { legs: withStops(paths), straight: false };
+      const paths = routes[0].legs.map(({ steps }) => steps.flatMap((step) => step.geometry.coordinates));
+      return { paths, straight: false };
     } catch (err) {
       if (!signal?.aborted) console.warn('Geen route over de weg beschikbaar:', err);
-      return { legs: withStops(points.slice(1).map(() => [])), straight: true };
+      return { paths: points.slice(1).map(() => []), straight: true };
     }
   }
 
@@ -216,22 +233,38 @@ export class MapView {
     }));
   }
 
+  /** The line that is being drawn or recorded, on top of the route. An empty path removes it. */
+  showDraft(path) {
+    this.draftSource.clear();
+    if (path.length) this.draftSource.addFeature(new ol.Feature(new ol.geom.LineString(path.map((lonLat) => ol.proj.fromLonLat(lonLat)))));
+  }
+
+  draftStyle() {
+    return (this.draftStyleValue ??= new ol.style.Style({ stroke: new ol.style.Stroke({ color: this.colors.dark, width: 5 }) }));
+  }
+
   fit(source) {
     this.map.getView().fit(source.getExtent(), { padding: [50, 50, 50, 50], maxZoom: 15, duration: 300 });
   }
 
   // --- picking a location (content editors) ---
 
-  enablePicking(callback) {
-    this.pickHandler = callback;
+  /** Every click on the map calls back with { lat, lon }, and shows a marker there unless `marker` is false. */
+  enablePicking(callback, { marker = true } = {}) {
+    this.pickHandler = (position) => {
+      if (marker) this.setMarker(position.lat, position.lon);
+      callback(position);
+    };
+  }
+
+  disablePicking() {
+    this.pickHandler = null;
   }
 
   setMarker(lat, lon, { center = false } = {}) {
     this.setPins([{ id: 'marker', lat, lon, title: '' }]);
     if (center) this.map.getView().animate({ center: MapView.toCoord({ lat, lon }), zoom: Math.max(this.map.getView().getZoom(), 13) });
   }
-
-  // --- the user's position ---
 
   /**
    * Follows the device position (needs HTTPS or localhost).

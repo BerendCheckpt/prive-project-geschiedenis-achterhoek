@@ -70,13 +70,13 @@ test('PinCriteria only emits placeholders for values', () => {
 
 const stops = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, title: `Stop <${i + 1}>`, lat: 52 + i / 100, lon: 6.5 }));
 
-test('RouteExporter splits long routes into connected legs', () => {
+test('RouteExporter splits long routes into connected parts', () => {
   const exporter = new RouteExporter({ maxStopsPerLink: 10 });
-  const legs = exporter.legs(stops);
-  assert.equal(legs.length, 2);
-  assert.equal(legs[0].length, 10);
-  assert.equal(legs[1][0], legs[0][9], 'second leg starts at the end of the first');
-  assert.equal(legs[1].at(-1), stops.at(-1));
+  const parts = exporter.routeParts(stops);
+  assert.equal(parts.length, 2);
+  assert.equal(parts[0].length, 10);
+  assert.equal(parts[1][0], parts[0][9], 'second part starts at the end of the first');
+  assert.equal(parts[1].at(-1), stops.at(-1));
 });
 
 test('RouteExporter builds Google and Apple Maps links', () => {
@@ -108,10 +108,10 @@ test('RouteExporter writes escaped GPX', () => {
   assert.match(gpx, /href="https:\/\/example.test\/pin.html\?id=1"/);
 });
 
-/** Router answer with one step per leg, as OSRM gives it with steps=true. */
-const routerAnswer = (...legs) => ({
+/** Router answer with one step per path, as OSRM gives it with steps=true. */
+const routerAnswer = (...paths) => ({
   ok: true,
-  json: async () => ({ routes: [{ legs: legs.map((coordinates) => ({ steps: [{ geometry: { coordinates } }] })) }] }),
+  json: async () => ({ routes: [{ legs: paths.map((coordinates) => ({ steps: [{ geometry: { coordinates } }] })) }] }),
 });
 
 beforeEach(() => { MapView.routerInterval = 0; });
@@ -123,11 +123,11 @@ test('MapView asks the router that belongs to the travel mode', async (t) => {
   assert.deepEqual(profiles, ['routed-foot', 'routed-bike', 'routed-car', 'routed-car']);
 });
 
-test('MapView gives a path per leg that starts and ends at the stops', async (t) => {
+test('MapView gives a path per pair of stops that starts and ends at the stops', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => routerAnswer([[6.6, 52.001]], [[6.7, 52.011], [6.7, 52.012]]));
   assert.deepEqual(await MapView.roadPath(stops.slice(0, 3), 'walking'), {
     straight: false,
-    legs: [
+    paths: [
       [[6.5, 52], [6.6, 52.001], [6.5, 52.01]],
       [[6.5, 52.01], [6.7, 52.011], [6.7, 52.012], [6.5, 52.02]],
     ],
@@ -139,7 +139,7 @@ test('MapView draws straight lines when the router is unavailable', async (t) =>
   t.mock.method(globalThis, 'fetch', async () => ({ ok: false, status: 503 }));
   assert.deepEqual(await MapView.roadPath(stops.slice(0, 3), 'walking'), {
     straight: true,
-    legs: [[[6.5, 52], [6.5, 52.01]], [[6.5, 52.01], [6.5, 52.02]]],
+    paths: [[[6.5, 52], [6.5, 52.01]], [[6.5, 52.01], [6.5, 52.02]]],
   });
 });
 

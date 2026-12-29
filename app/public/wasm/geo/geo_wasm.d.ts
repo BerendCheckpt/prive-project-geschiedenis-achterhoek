@@ -19,6 +19,8 @@ export function route_gpx(route: any, stops: any, base_url: string): string;
 
 export function route_length_meters(coords: Float64Array | number[]): number;
 
+export function thin_path(coords: Float64Array | number[], min_meters: number): Float64Array;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
@@ -34,6 +36,7 @@ export interface InitOutput {
     readonly routefollower_start: (a: number, b: number, c: number) => number;
     readonly routefollower_travelMode: (a: number) => [number, number];
     readonly routefollower_update: (a: number, b: number, c: number) => number;
+    readonly thin_path: (a: number, b: number, c: number) => [number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

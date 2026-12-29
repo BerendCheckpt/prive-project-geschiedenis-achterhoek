@@ -15,6 +15,8 @@ export function years(item) {
   return to !== null && to !== undefined && to !== from ? `${from}–${to}` : String(from);
 }
 
+export const formatDistance = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
+
 /** Plain text with blank lines → escaped paragraphs. */
 export const paragraphs = (text) => esc(text)
   .split(/\n{2,}/)

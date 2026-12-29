@@ -169,6 +169,31 @@ describe('API', { skip: skipWithoutDb }, () => {
     await mapper.delete(`/api/routes/${route.id}`).expect(204);
   });
 
+  test('routes: custom traces are saved, kept when left out, and only changed by the owner or an admin', async () => {
+    const make = (title, lat, published = true) => mapper.post('/api/pins').send(samplePin({ title, lat, lon: 6.5, published })).then((r) => r.body.pin);
+    const [a, b, draft] = [await make('Begin', 52.0), await make('Eind', 52.1), await make('Geheime plek', 52.2, false)];
+    const tracePart = (from, to) => ({ from: from.id, to: to.id, line: 'free', path: [[6.5, from.lat], [6.6, 52.05], [6.5, to.lat]] });
+    const body = { title: 'Eigen pad', pinIds: [a.id, b.id, draft.id], traces: { all: [tracePart(a, b), tracePart(b, draft)], motorcycle: [tracePart(a, b)] } };
+    const { body: { route } } = await mapper.post('/api/routes').send(body).expect(201);
+    const url = `/api/routes/${route.id}`;
+    const tracesFor = async (client) => (await client.get(url).expect(200)).body.route.traces;
+
+    assert.deepEqual(await tracesFor(mapper), body.traces);
+    assert.deepEqual(await tracesFor(ctx.anonymous()), { all: [tracePart(a, b)], motorcycle: [tracePart(a, b)] }, 'the line to a draft stays hidden');
+
+    await mapper.put(url).send({ title: 'Eigen pad', pinIds: body.pinIds }).expect(200);
+    assert.deepEqual(await tracesFor(mapper), body.traces, 'left out means unchanged');
+
+    const save = (client, traces) => client.put(url).send({ title: 'Eigen pad', pinIds: body.pinIds, traces });
+    await save(mapper, { all: [{ ...tracePart(a, b), path: [[6.5, 52], [6.5, 95]] }] }).expect(400);
+    await save(otherMapper, {}).expect(403);
+    assert.deepEqual(await tracesFor(mapper), body.traces, 'a refused change changes nothing');
+    await save(admin, { all: [tracePart(a, b)] }).expect(200);
+    assert.deepEqual(await tracesFor(mapper), { all: [tracePart(a, b)] });
+
+    await mapper.delete(url).expect(204);
+  });
+
   test('media upload, type check and cleanup', async () => {
     const { body: { pin } } = await mapper.post('/api/pins').send(samplePin({ title: 'Met foto' }));
     await otherMapper.post(`/api/pins/${pin.id}/media`).attach('files', PNG, { filename: 'a.png', contentType: 'image/png' }).expect(403);
