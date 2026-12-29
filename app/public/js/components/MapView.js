@@ -3,6 +3,7 @@ import { PinCard } from './PinCard.js';
 import { Geo } from '../core/Geo.js';
 
 const ACHTERHOEK = [6.55, 51.95]; // lon, lat
+const ROUTER = 'https://routing.openstreetmap.de/routed-bike/route/v1/bike'; // OSRM; walking: routed-foot/route/v1/foot
 
 /**
  * OpenLayers map on OpenStreetMap tiles with layers for pins, a route line and the
@@ -136,13 +137,33 @@ export class MapView {
 
   // --- routes ---
 
-  showRoute(stops) {
+  /** Shows the stops at once; the line along the roads follows when the router has answered. */
+  async showRoute(stops) {
+    this.routeRequest?.abort(); // the stops changed: ignore the answer for the previous ones
+    this.routeRequest = new AbortController();
+    const { signal } = this.routeRequest;
+
     this.routeSource.clear();
     this.setPins(stops, { numbered: true });
-    if (stops.length > 1) {
-      this.routeSource.addFeature(new ol.Feature(new ol.geom.LineString(stops.map(MapView.toCoord))));
-    }
     if (stops.length) this.fit(this.pinSource);
+    if (stops.length < 2) return;
+
+    const path = await MapView.roadPath(stops, signal);
+    if (!signal.aborted) this.routeSource.addFeature(new ol.Feature(new ol.geom.LineString(path)));
+  }
+
+  /** Map coordinates along the roads through all stops; straight lines if the router is unavailable. */
+  static async roadPath(stops, signal) {
+    try {
+      const points = stops.map((s) => `${Number(s.lon)},${Number(s.lat)}`).join(';');
+      const response = await fetch(`${ROUTER}/${points}?overview=full&geometries=geojson`, { signal });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const { routes } = await response.json();
+      return routes[0].geometry.coordinates.map((lonLat) => ol.proj.fromLonLat(lonLat));
+    } catch (err) {
+      if (!signal.aborted) console.warn('Geen route over de weg beschikbaar:', err);
+      return stops.map(MapView.toCoord);
+    }
   }
 
   routeStyle() {
