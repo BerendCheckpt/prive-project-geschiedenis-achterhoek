@@ -20,10 +20,17 @@ export class RouteService {
       route: {
         title: text(body.title, 'Titel', { required: true, max: 200 }),
         description: text(body.description, 'Beschrijving', { max: 5000 }),
+        // left out: the database default for a new route, unchanged for an existing one
+        travel_mode: body.travel_mode === undefined ? undefined : RouteService.parseTravelMode(body.travel_mode),
         published: bool(body.published, true),
       },
       pinIds: ids(body.pinIds),
     };
+  }
+
+  static parseTravelMode(mode) {
+    if (!RouteExporter.TRAVEL_MODES.includes(mode)) throw badRequest('Onbekende vervoerswijze');
+    return mode;
   }
 
   /** Same filters as pins, except `pin` (ids) replaces `route`. */
@@ -92,7 +99,7 @@ export class RouteService {
   }
 
   async links(id, user, mode = 'walking') {
-    if (!RouteExporter.TRAVEL_MODES.includes(mode)) throw badRequest('Onbekende vervoerswijze');
+    RouteService.parseTravelMode(mode);
     const { stops } = await this.get(id, user);
     return {
       google: this.exporter.googleMapsUrls(stops, mode),

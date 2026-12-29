@@ -35,7 +35,8 @@ Anyone can register as User; an admin promotes accounts on *Beheer → Gebruiker
 - Map with clustered pins; filters for text, place, near me (radius), named periods, free year range, categories,
   favourites and route. Routes have the same filters, with "contains story" instead of route.
 - Overview pages for stories and routes; detail pages with media, map and the routes a story is part of.
-- Route page: numbered stops, "follow route" with live position and distance to the next stop, exports.
+- Route page: numbered stops, path along the roads for the chosen travel mode (walking, cycling, motorcycle, car),
+  "follow route" with live position and distance along that path, exports.
 - Management pages for stories (with uploads), routes (ordered stop picker), categories, periods, theme and users.
 - Theme: any W3.CSS colour theme (default `w3-theme-green`), chosen by a maintainer and applied site-wide via `/theme.css`.
 
@@ -75,4 +76,4 @@ See [CLAUDE.md](CLAUDE.md) for conventions and the branch/PR workflow, and
 ## Not yet included
 
 Kubernetes manifests (the app is stateless apart from the media folder, which would then need shared storage), turn-by-turn
-routing (route lines are straight between stops), login rate limiting, and an approval workflow for content.
+directions, login rate limiting, and an approval workflow for content.

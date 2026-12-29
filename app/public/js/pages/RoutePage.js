@@ -27,27 +27,50 @@ class RoutePage {
     document.title = `${route.title} – Geschiedenis Achterhoek`;
     $('#title').textContent = route.title;
     $('#description').textContent = route.description || '';
-    $('#summary').textContent = `${route.stops.length} stops · ${formatDistance(this.length())} hemelsbreed`;
     $('#gpx').href = `/api/routes/${route.id}/export.gpx`;
     if (route.can_edit) {
       $('#edit').href = `/manage/route-edit.html?id=${route.id}`;
       $('#edit').classList.remove('w3-hide');
     }
     $('#route').classList.remove('w3-hide');
+    $('#mode').innerHTML = Geo.travelModeOptions();
+    $('#mode').value = route.travel_mode;
+    $('#mode').addEventListener('change', () => this.showPath());
     this.map = new MapView('map', { cluster: false });
-    this.map.showRoute(route.stops);
+    this.showPath();
     this.renderStops();
+    $('#follow').disabled = !route.stops.length;
     $('#follow').addEventListener('click', () => this.toggleFollow());
     $$('[data-app]').forEach((b) => b.addEventListener('click', () => this.openInApp(b.dataset.app)));
   }
 
-  length() {
-    return Geo.routeLength(this.route.stops);
+  get mode() {
+    return $('#mode').value;
+  }
+
+  /** Shows the path for the chosen travel mode, and its length. */
+  async showPath() {
+    const { stops } = this.route;
+    this.legs = [];
+    $('#summary').textContent = `${stops.length} stops`;
+    const path = await this.map.showRoute(stops, { mode: this.mode });
+    if (!path) return; // another travel mode was chosen in the meantime
+    this.legs = path.legs;
+    this.passLegs();
+    $('#summary').textContent = `${stops.length} stops · ${formatDistance(Geo.routeLength(path.legs.flat()))}${path.straight ? ' hemelsbreed' : ''}`;
+  }
+
+  /** Gives the follower the path to each stop after the first one. */
+  passLegs() {
+    if (!this.routeFollower) return;
+    this.legs.forEach((leg, i) => Geo.setLeg(this.routeFollower, i + 1, leg));
+    if (this.position) this.updatePosition(this.position); // the distances have changed
   }
 
   renderStops(position) {
     $('#stops').innerHTML = this.route.stops.map((stop, i) => {
-      const extra = position ? `<span class="w3-tag w3-small w3-round ${i === this.nextIndex ? 'w3-theme' : 'w3-light-grey'}">${formatDistance(MapView.distance(position, stop))}</span>` : '';
+      const distance = position && this.routeFollower.distanceTo(i, position.lat, position.lon); // undefined once passed
+      const extra = distance === undefined ? '' : `<span class="w3-tag w3-small w3-round ${i === this.nextIndex ? 'w3-theme' : 'w3-light-grey'}">${formatDistance(distance)}</span>`;
       return PinCard.stop(stop, i + 1, extra);
     }).join('');
   }
@@ -57,15 +80,22 @@ class RoutePage {
     if (this.following) {
       this.following = false;
       this.routeFollower.free();
-      this.routeFollower = null
+      this.routeFollower = null;
+      this.position = null;
+      this.nextIndex = 0;
       this.map.stopTracking();
+      if (this.approach) this.map.removePath(this.approach);
+      this.approach = null;
+      $('#mode').disabled = false;
       button.textContent = '▶ Route volgen';
       $('#next-stop').classList.add('w3-hide');
       this.renderStops();
       return;
     }
     this.following = true;
-    this.routeFollower = Geo.follow(this.route.stops, ARRIVED_METERS);
+    $('#mode').disabled = true; // the travel mode is fixed while following
+    this.routeFollower = Geo.follow(this.route.stops, this.mode, ARRIVED_METERS);
+    this.passLegs();
     button.textContent = '■ Stoppen met volgen';
     this.map.startTracking({
       follow: true,
@@ -77,18 +107,28 @@ class RoutePage {
     });
   }
 
-  /** Advances to the next stop once the user is within ARRIVED_METERS of the current one. */
+  /** Away from the first stop the route starts at the user: adds the path from there to the first stop. */
+  async startRoute(position) {
+    const follower = this.routeFollower;
+    if (!follower.start(position.lat, position.lon)) return;
+    const { legs: [approach] } = await MapView.roadPath([position, this.route.stops[0]], this.mode);
+    if (this.routeFollower !== follower) return; // stopped following in the meantime
+    Geo.setLeg(follower, 0, approach);
+    this.approach = this.map.drawPath(approach);
+    this.updatePosition(this.position); // the distances have changed
+  }
+
+  /** The follower advances to the next stop once the user is within ARRIVED_METERS of the current one. */
   updatePosition(position) {
-    const stops = this.route.stops;
-    while (this.nextIndex < stops.length - 1 && MapView.distance(position, stops[this.nextIndex]) < ARRIVED_METERS) {
-      this.nextIndex = this.routeFollower.update(position.lat, position.lon);
-    }
-    
-    const distance = MapView.distance(position, stops[this.nextIndex]);
+    const first = !this.position;
+    this.position = position;
+    if (first) this.startRoute(position);
+    this.nextIndex = this.routeFollower.update(position.lat, position.lon);
 
     const panel = $('#next-stop');
-    const next = stops[this.nextIndex];
-    panel.innerHTML = distance < ARRIVED_METERS
+    const next = this.route.stops[this.nextIndex];
+    const distance = this.routeFollower.distanceTo(this.nextIndex, position.lat, position.lon);
+    panel.innerHTML = MapView.distance(position, next) < ARRIVED_METERS
       ? `<b>Je bent bij stop ${this.nextIndex + 1}:</b> <a href="/pin.html?id=${next.id}">${esc(next.title)}</a>`
       : `<b>Volgende stop ${this.nextIndex + 1}:</b> ${esc(next.title)} – nog ${formatDistance(distance)}`;
     panel.classList.remove('w3-hide');
@@ -97,7 +137,7 @@ class RoutePage {
 
   async openInApp(app) {
     try {
-      const links = await api.get(`/routes/${this.route.id}/links`, new URLSearchParams({ mode: $('#mode').value }));
+      const links = await api.get(`/routes/${this.route.id}/links`, new URLSearchParams({ mode: this.mode }));
       const urls = links[app];
       if (urls.length === 1) {
         window.open(urls[0], '_blank', 'noopener');

@@ -3,13 +3,19 @@ import { PinCard } from './PinCard.js';
 import { Geo } from '../core/Geo.js';
 
 const ACHTERHOEK = [6.55, 51.95]; // lon, lat
-const ROUTER = 'https://routing.openstreetmap.de/routed-bike/route/v1/bike'; // OSRM; walking: routed-foot/route/v1/foot
+const ROUTER = 'https://routing.openstreetmap.de'; // OSRM; the profile per travel mode is in Geo.TRAVEL_MODES
+const ROUTER_ATTRIBUTION = 'Route: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS</a>'
+  + ' · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Kaart verbeteren</a>';
 
 /**
  * OpenLayers map on OpenStreetMap tiles with layers for pins, a route line and the
  * user's position. Colours are read from the active W3.CSS theme.
  */
 export class MapView {
+  /** Milliseconds between two requests: the router allows one per second. */
+  static routerInterval = 1000;
+  static #nextRequest = 0;
+
   /**
    * @param {HTMLElement|string} target
    * @param {{ center?: number[], zoom?: number, cluster?: boolean, popups?: boolean }} options
@@ -18,7 +24,9 @@ export class MapView {
     this.colors = { pin: MapView.themeColor('w3-theme'), dark: MapView.themeColor('w3-theme-d3'), route: MapView.themeColor('w3-theme-d1') };
     this.styleCache = new Map();
     this.pinSource = new ol.source.Vector();
-    this.routeSource = new ol.source.Vector();
+    this.routeSource = new ol.source.Vector({
+      attributions: () => (this.routeSource.isEmpty() ? [] : [ROUTER_ATTRIBUTION]),
+    });
     this.locationSource = new ol.source.Vector();
     this.numbered = false;
 
@@ -137,8 +145,13 @@ export class MapView {
 
   // --- routes ---
 
-  /** Shows the stops at once; the line along the roads follows when the router has answered. */
-  async showRoute(stops) {
+  /**
+   * Shows the stops at once; the line along the roads follows when the router has answered.
+   * @param {object[]} stops
+   * @param {{ mode: string }} options mode: a key of Geo.TRAVEL_MODES
+   * @returns the answer of roadPath, or null when a newer call took over
+   */
+  async showRoute(stops, { mode }) {
     this.routeRequest?.abort(); // the stops changed: ignore the answer for the previous ones
     this.routeRequest = new AbortController();
     const { signal } = this.routeRequest;
@@ -146,24 +159,55 @@ export class MapView {
     this.routeSource.clear();
     this.setPins(stops, { numbered: true });
     if (stops.length) this.fit(this.pinSource);
-    if (stops.length < 2) return;
 
-    const path = await MapView.roadPath(stops, signal);
-    if (!signal.aborted) this.routeSource.addFeature(new ol.Feature(new ol.geom.LineString(path)));
+    const path = await MapView.roadPath(stops, mode, signal);
+    if (signal.aborted) return null;
+    if (path.legs.length) this.drawPath(path.legs.flat());
+    return path;
   }
 
-  /** Map coordinates along the roads through all stops; straight lines if the router is unavailable. */
-  static async roadPath(stops, signal) {
+  /** Adds a line through [lon, lat] points to the map; removePath takes it away again. */
+  drawPath(path) {
+    const line = new ol.Feature(new ol.geom.LineString(path.map((lonLat) => ol.proj.fromLonLat(lonLat))));
+    this.routeSource.addFeature(line);
+    return line;
+  }
+
+  removePath(line) {
+    this.routeSource.removeFeature(line);
+  }
+
+  /**
+   * The path along the roads for a travel mode, one leg of [lon, lat] points per pair of stops.
+   * A leg starts and ends at the stops themselves, also when those are not on the road.
+   * `straight` is true when the router is unavailable: the legs are then straight lines.
+   * @returns {Promise<{ legs: number[][][], straight: boolean }>}
+   */
+  static async roadPath(stops, mode, signal) {
+    const points = stops.map((s) => [Number(s.lon), Number(s.lat)]);
+    const withStops = (paths) => paths.map((path, i) => [points[i], ...path, points[i + 1]]);
+    if (points.length < 2) return { legs: [], straight: false };
     try {
-      const points = stops.map((s) => `${Number(s.lon)},${Number(s.lat)}`).join(';');
-      const response = await fetch(`${ROUTER}/${points}?overview=full&geometries=geojson`, { signal });
+      await MapView.#routerTurn(signal);
+      const url = `${ROUTER}/${Geo.TRAVEL_MODES[mode].router}/${points.join(';')}?overview=false&steps=true&geometries=geojson`;
+      const response = await fetch(url, { signal });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const { routes } = await response.json();
-      return routes[0].geometry.coordinates.map((lonLat) => ol.proj.fromLonLat(lonLat));
+      const paths = routes[0].legs.map((leg) => leg.steps.flatMap((step) => step.geometry.coordinates));
+      return { legs: withStops(paths), straight: false };
     } catch (err) {
-      if (!signal.aborted) console.warn('Geen route over de weg beschikbaar:', err);
-      return stops.map(MapView.toCoord);
+      if (!signal?.aborted) console.warn('Geen route over de weg beschikbaar:', err);
+      return { legs: withStops(points.slice(1).map(() => [])), straight: true };
     }
+  }
+
+  /** Waits until the router may be called again. A cancelled request does not use up a turn. */
+  static async #routerTurn(signal) {
+    while (Date.now() < MapView.#nextRequest) {
+      await new Promise((resolve) => setTimeout(resolve, MapView.#nextRequest - Date.now()));
+      signal?.throwIfAborted();
+    }
+    MapView.#nextRequest = Date.now() + MapView.routerInterval;
   }
 
   routeStyle() {

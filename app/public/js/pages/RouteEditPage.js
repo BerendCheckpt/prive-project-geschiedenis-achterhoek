@@ -2,6 +2,7 @@
 import { api } from '../core/ApiClient.js';
 import { Layout } from '../core/Layout.js';
 import { $, $$, Notifier, esc, formValues, queryParam, years } from '../core/dom.js';
+import { Geo } from '../core/Geo.js';
 import { MapView } from '../components/MapView.js';
 
 class RouteEditPage {
@@ -9,6 +10,9 @@ class RouteEditPage {
     await Layout.init({ requireRole: 'mapper' });
     this.id = queryParam('id');
     this.form = $('#form');
+    this.mode = this.form.elements.travel_mode;
+    this.mode.innerHTML = Geo.travelModeOptions();
+    this.mode.value = 'bicycling';
     try {
       // published pins plus the mapper's own (possibly unpublished) ones
       const [published, own, route] = await Promise.all([
@@ -25,6 +29,7 @@ class RouteEditPage {
     this.map = new MapView('map', { cluster: false, popups: false });
     $('#search').addEventListener('input', (e) => w3.filterHTML('#available', 'li', e.target.value));
     this.form.addEventListener('submit', (e) => this.save(e));
+    this.mode.addEventListener('change', () => this.showPath());
     this.render();
   }
 
@@ -33,6 +38,7 @@ class RouteEditPage {
     this.form.elements.title.value = route.title;
     this.form.elements.description.value = route.description || '';
     this.form.elements.published.checked = route.published;
+    this.mode.value = route.travel_mode;
   }
 
   render() {
@@ -58,7 +64,11 @@ class RouteEditPage {
       this.render();
     }));
     w3.filterHTML('#available', 'li', $('#search').value);
-    this.map.showRoute(this.stops.map((id) => this.pins.get(id)));
+    this.showPath();
+  }
+
+  showPath() {
+    this.map.showRoute(this.stops.map((id) => this.pins.get(id)), { mode: this.mode.value });
   }
 
   async save(event) {

@@ -50,7 +50,7 @@ test('A route with one stop or less has a lenght of 0.', () => {
 });
 
 test('follow() returns a RouteFollower that keeps track its next stop.', () => {
-    const follower = Geo.follow(stops);
+    const follower = Geo.follow(stops, 'walking');
 
     try {
         assert.equal(follower.nextStopIndex, 0);
@@ -62,10 +62,52 @@ test('follow() returns a RouteFollower that keeps track its next stop.', () => {
 })
 
 test('A freed follower can not be reused.', () => {
-    const follower = Geo.follow(stops);
+    const follower = Geo.follow(stops, 'walking');
     follower.free();
     assert.throws(() => follower.update(52.0001, 6.0), /null pointer/);
 })
+
+test('Every travel mode in JavaScript is known in Rust under its own name.', () => {
+    const inRust = Object.keys(Geo.TRAVEL_MODES).map((mode) => {
+        const follower = Geo.follow(stops, mode);
+        const travelMode = follower.travelMode;
+        follower.free();
+        return [mode, travelMode];
+    });
+
+    assert.deepEqual(Object.fromEntries(inRust), {
+        walking: 'Benenwagen', bicycling: 'Cycling', motorcycle: 'Motorcycle', driving: 'Car',
+    });
+});
+
+test('A follower measures along the path, and not at all to a stop that was passed.', () => {
+    const follower = Geo.follow(stops, 'bicycling');
+    const detour = [[6.0, 52.0], [6.01, 52.0], [6.01, 52.001], [6.0, 52.001]]; // [lon, lat], as in GeoJSON
+
+    try {
+        assert.equal(follower.start(52.0, 6.0), false);
+        follower.update(52.0, 6.0);
+        Geo.setLeg(follower, 1, detour);
+
+        const length = Geo.routeLength(detour);
+        assert.ok(length > 10 * Geo.distance(stops[0], stops[1]));
+        assert.ok(Math.abs(follower.distanceTo(1, 52.0, 6.0) - length) < 0.5);
+        assert.equal(follower.distanceTo(0, 52.0, 6.0), undefined);
+    } finally {
+        follower.free();
+    }
+});
+
+test('Away from the first stop the route starts at the user.', () => {
+    const follower = Geo.follow(stops, 'driving');
+
+    try {
+        assert.equal(follower.start(51.99, 6.0), true);
+        assert.equal(follower.update(51.99, 6.0), 0);
+    } finally {
+        follower.free();
+    }
+});
 
 const route = { id: 7, name: 'Langs de Oude IJssel', summary: 'Kastelen & molens' };
 const gpxStops = [
