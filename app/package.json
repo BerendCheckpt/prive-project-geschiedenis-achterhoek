@@ -9,8 +9,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "start": "node server.js",
-    "dev": "export $(grep '^#' .env -v | xargs) && node --watch server.js",
+    "start": "node --env-file=.env server.js",
+    "dev": "export --env-file=.env && node --watch server.js",
     "migrate": "node src/db/cli.js migrate",
     "seed": "node src/db/cli.js seed",
     "lint": "eslint .",

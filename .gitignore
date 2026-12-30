@@ -6,3 +6,4 @@ data/
 core/target/
 core/Cargo.lock
 app/package-lock.json
+.prod.env
